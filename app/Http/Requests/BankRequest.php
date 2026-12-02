@@ -31,7 +31,7 @@ class BankRequest extends FormRequest
             'branch_code' => 'nullable|string|max:255',
             'swift_code' => 'nullable|string|max:255',
             'head_id' => 'required',
-            'credit' => '',
+            'credit' => 'nullable|numeric|decimal:0,2',
         ];
     }
 }

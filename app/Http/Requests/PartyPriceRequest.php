@@ -29,7 +29,7 @@ class PartyPriceRequest extends FormRequest
             'product_type_id' => ['nullable', 'integer', 'exists:product_types,product_type_id'],
             'stage_id' => ['nullable', 'integer', 'exists:heads,head_id'],
             'price' => $this->routeIs('partyPrice.store')
-                ? ['required', 'numeric', 'gt:0', 'max:9999999999', 'decimal:0,3']
+                ? ['required', 'numeric', 'gt:0', 'max:9999999999', 'decimal:0,2']
                 : ['prohibited'],
         ];
     }

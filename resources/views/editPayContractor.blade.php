@@ -75,7 +75,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Payment Amount</label>
-                    <input type="number" min="0" class="form-control" name="debit" required value="{{$transaction['debit'] ?? $transaction['credit']}}">
+                    <input type="number" step="0.01" min="0" class="form-control" name="debit" required value="{{$transaction['debit'] ?? $transaction['credit']}}">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Amount</div>
                   </div>

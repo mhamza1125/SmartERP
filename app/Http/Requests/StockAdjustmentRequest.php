@@ -30,7 +30,7 @@ class StockAdjustmentRequest extends FormRequest
             'lines.*.product_type_id' => ['required_if:lines.*.type,product', 'nullable', 'integer', 'exists:product_types,product_type_id'],
             'lines.*.stage_id' => ['required_if:lines.*.type,product', 'nullable', 'integer'],
             'lines.*.rejected_stage_id' => ['nullable', 'integer', 'min:0'],
-            'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'max:999999999', 'decimal:0,4'],
+            'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'max:999999999', 'decimal:0,2'],
         ];
     }
 

@@ -61,7 +61,7 @@
                           @endif
                         </td>
                         <td>{{ $item->expense_head_name ?? '-' }}</td>
-                        <td>{{number_format($item->debit ? $item->debit : $item->credit)}}</td>
+                        <td>{{number_format($item->debit ? $item->debit : $item->credit, 2)}}</td>
                         <td>
                           @if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('transaction.showGeneralVoucher', $item->transaction_id) }}" class="btn btn-info btn-sm">View</a>@endif
                           @if(auth()->user()->can('edit', App\Models\Transaction::class))<a href="{{ route('transaction.editGeneralVoucher', $item->transaction_id) }}" class="btn btn-primary btn-sm">Edit</a>@endif

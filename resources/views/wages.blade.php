@@ -44,8 +44,8 @@
                         <tr>
                           <td>{{$loop->index + 1}}</td>
                           <td>{{$item->employee_no}} - {{$item->name}}</td>
-                          <td>{{ number_format($item->total_wages - $item->wagesDebit) }}</td>
-                          <td>{{ number_format($item->obCredit + $item->obDebit + $item->advanceDebit - $item->radvanceCredit) }}</td>
+                          <td>{{ number_format($item->total_wages - $item->wagesDebit, 2) }}</td>
+                          <td>{{ number_format($item->obCredit + $item->obDebit + $item->advanceDebit - $item->radvanceCredit, 2) }}</td>
                           <td>@if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('wages.show', $item->stock_id) }}" class="btn btn-info btn-sm">View</a>@endif</td>     
                         </tr>
                         @endforeach
@@ -82,8 +82,8 @@
                         <tr>
                           <td>{{$loop->index + 1}}</td>
                           <td>{{$item->vendor_no}} - {{$item->fname}}</td>
-                          <td>{{ number_format($item->total_wages - $item->wagesDebit) }}</td>
-                          <td>{{ number_format($item->obCredit + $item->obDebit + $item->advanceDebit - $item->radvanceCredit) }}</td>
+                          <td>{{ number_format($item->total_wages - $item->wagesDebit, 2) }}</td>
+                          <td>{{ number_format($item->obCredit + $item->obDebit + $item->advanceDebit - $item->radvanceCredit, 2) }}</td>
                           <td>@if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('wages.show', $item->stock_id) }}" class="btn btn-info btn-sm">View</a>@endif</td>            
                         </tr>
                         @endforeach

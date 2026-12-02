@@ -3,7 +3,7 @@
 @section('content')
 @php
   $increase = (int) $adjustment->stock_type === 1;
-  $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 4), '0'), '.');
+  $qty = fn ($v) => number_format((float) $v, 2);
 @endphp
 <section class="section">
   <div class="section-body">

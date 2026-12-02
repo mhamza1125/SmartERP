@@ -105,7 +105,7 @@
                         <td>{{ $item->article_no ? $item->article_no . ' - ' : '' }}{{ $item->product_name ?? 'N/A' }} ({{ $item->size_name ?? 'N/A' }})</td>
                         <td>{{ $item->stage_name ?? 'N/A' }}</td>
                     @endif
-                    <td class="num">{{ $item->quantity + 0 }}{{ $item->material_id > 0 && $item->unit_name ? ' ' . $item->unit_name : '' }}</td>
+                    <td class="num">{{ number_format((float) $item->quantity, 2) }}{{ $item->material_id > 0 && $item->unit_name ? ' ' . $item->unit_name : '' }}</td>
                     @if($isReceipt)
                         <td>{{ $item->work_names ?: '-' }}</td>
                     @endif
@@ -120,7 +120,7 @@
             <tfoot>
                 <tr>
                     <th colspan="4" style="text-align: right;">Total Product Qty</th>
-                    <th class="num">{{ $productQty + 0 }}</th>
+                    <th class="num">{{ number_format((float) $productQty, 2) }}</th>
                     @if($isReceipt)
                         <th></th>
                     @endif

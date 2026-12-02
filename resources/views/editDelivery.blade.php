@@ -265,10 +265,10 @@
                               <td>{{$item->stname}}
                                 <input type="hidden" name="stage_id[]" value="{{$item->stage_id}}" required>
                               </td>
-                              <td>{{number_format($item->quantity)}} / {{number_format($deliveredOther)}}</td>
-                              <td>{{number_format($remainingQty)}}</td>
+                              <td>{{number_format($item->quantity, 2)}} / {{number_format($deliveredOther, 2)}}</td>
+                              <td>{{number_format($remainingQty, 2)}}</td>
                               <td>{{$item->bqty > 0 ? number_format(1/$item->bqty) : '0'}} {{$item->uname}}</td>
-                              <td>{{number_format($availableQty)}} {{$item->uname}} / {{number_format($availableQty*$item->bqty, 2)}} boxes
+                              <td>{{number_format($availableQty, 2)}} {{$item->uname}} / {{number_format($availableQty*$item->bqty, 2)}} boxes
                                 @if($showPicker)
                                   @include('batchPicker', ['item' => $item, 'picks' => $batchPicks ?? []])
                                 @else
@@ -276,10 +276,10 @@
                                 @endif
                               </td>
                               <td class="form-group">
-                                <input type="number" class="form-control quantity-input" name="quantity[]" value="{{$qty}}" min="0" max="{{$availableQty}}" data-bqty="{{$item->bqty}}" data-remaining="{{$remainingQty}}" style="width:100px">
+                                <input type="number" step="0.01" class="form-control quantity-input" name="quantity[]" value="{{$qty}}" min="0" max="{{$availableQty}}" data-bqty="{{$item->bqty}}" data-remaining="{{$remainingQty}}" style="width:100px">
                               </td>
                               <td class="form-group">
-                                <input type="number" class="form-control bqty-input" value="{{number_format($qty * $item->bqty, 2)}}" style="width:100px" readonly>
+                                <input type="number" class="form-control bqty-input" value="{{ number_format($qty * $item->bqty, 0, '.', '') }}" style="width:100px" readonly>
                               </td>
                               <td>
                                 <button class="btn btn-success btn-sm maxBtn">Max</button>
@@ -334,7 +334,7 @@
                 <div class="col-md-5">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="squantity" placeholder="0" id="vehicleQty">
+                    <input type="number" step="0.01" min="0" class="form-control" name="squantity" placeholder="0" id="vehicleQty">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -370,7 +370,7 @@
                                 <input type="hidden" name="stage_id[]" value="0">
                                 <input type="hidden" name="line_order_id[]" value="">
                               </td>
-                              <td>{{$item->quantity}}
+                              <td>{{ number_format((float) ($item->quantity ?? 0), 2) }}
                                 <input type="hidden" name="quantity[]" value="{{$item->quantity}}">
                               </td>
                               <td><button class="deleteRowBtn btn btn-danger">X</button></td>
@@ -395,49 +395,49 @@
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 1</label>
-                    <input type="text" class="form-control" name="sQty1[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty1[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 2</label>
-                    <input type="text" class="form-control" name="sQty2[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty2[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 3</label>
-                    <input type="text" class="form-control" name="sQty3[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty3[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 4</label>
-                    <input type="text" class="form-control" name="sQty4[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty4[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 5</label>
-                    <input type="text" class="form-control" name="sQty5[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty5[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 6</label>
-                    <input type="text" class="form-control" name="sQty6[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty6[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 7</label>
-                    <input type="text" class="form-control" name="sQty7[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty7[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 8</label>
-                    <input type="text" class="form-control" name="sQty8[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty8[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -482,9 +482,9 @@
                               <input type="hidden" name="rowQty[]" value="{{$item->rowQty}}">
                             </td>
                             @foreach($rowQtys as $qty)
-                              <td>{{$qty}}</td>
+                              <td>{{ number_format((float) ($qty), 2) }}</td>
                             @endforeach
-                            <td>{{$item->totalQty}}
+                            <td>{{ number_format((float) ($item->totalQty), 2) }}
                               <input type="hidden" name="totalQty[]" value="{{$item->totalQty}}">
                             </td>
                             <td><button class="deleteRowBtn btn btn-danger">X</button></td>
@@ -539,7 +539,7 @@
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Amount</label>
-                    <input type="number" min="0" class="form-control" name="sdebit">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sdebit">
                   </div>
                 </div>
                 <div class="col-md-3">
@@ -581,7 +581,7 @@
                               @else Cash Payment {{$item->bank_id}} @endif
                               <input type="hidden" name="bank_id[]" value="{{$item->bank_id ?? 0}}">
                             </td>
-                            <td>{{number_format($item->debit)}}
+                            <td>{{number_format($item->debit, 2)}}
                               <input type="hidden" name="debit[]" value="{{$item->debit}}">
                             </td>
                             <td>{{$item->description}}

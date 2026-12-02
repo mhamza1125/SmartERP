@@ -44,7 +44,7 @@
                     <th colspan="2"><b>Account Title:</b> {{$bank['account_title']}}</th>
                     <th colspan="2"><b>Account No:</b> {{$bank['account']}}</th>
                     <th><b>Bank:</b> {{$bank['hname']}}</th>
-                    <th><b>Balance:</b> {{number_format($balance)}}</th>
+                    <th><b>Balance:</b> {{number_format($balance, 2)}}</th>
                     <th></th>
                   </tr>
                   <tr>
@@ -66,9 +66,9 @@
                       <td>{{\Carbon\Carbon::parse($dfrom)->format('d-m-Y')}}</td>
                       <td>Opening Balance</td>
                       <td>Opening Balance</td>
-                      <td>{{ $oBalance > 0 ? number_format(abs($oBalance)) : '' }}</td>
-                      <td>{{ $oBalance < 0 ? number_format(abs($oBalance)) : '' }}</td>
-                      <td>{{ number_format($oBalance) }}</td>
+                      <td>{{ $oBalance > 0 ? number_format(abs($oBalance), 2) : '' }}</td>
+                      <td>{{ $oBalance < 0 ? number_format(abs($oBalance), 2) : '' }}</td>
+                      <td>{{ number_format($oBalance, 2) }}</td>
                       <td></td>
                     </tr>
                   @endif
@@ -87,9 +87,9 @@
                       <td>{{\Carbon\Carbon::parse($item->transaction_date)->format('d-m-Y')}}</td>
                       <td>{{transactionLabel($item->transaction_to)}}</td>
                       <td>{{transactionLabel($item->transaction_type)}}</td>
-                      <td>{{isset($displayDebit) ? number_format($displayDebit) : ''}} ({{$displayDC}})</td>
-                      <td>{{isset($displayCredit) ? number_format($displayCredit) : ''}}</td>
-                      <td>{{number_format($balance)}}</td>
+                      <td>{{isset($displayDebit) ? number_format($displayDebit, 2) : ''}} ({{$displayDC}})</td>
+                      <td>{{isset($displayCredit) ? number_format($displayCredit, 2) : ''}}</td>
+                      <td>{{number_format($balance, 2)}}</td>
                       <td>
                         @include('transactionViewButton')
                       </td>
@@ -104,7 +104,7 @@
                       <td>Closing Balance</td>
                       <td></td>
                       <td></td>
-                      <td>{{ number_format($cBalance) }}</td>
+                      <td>{{ number_format($cBalance, 2) }}</td>
                       <td></td>
                     </tr>
                   @endif

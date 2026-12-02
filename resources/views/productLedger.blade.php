@@ -13,7 +13,7 @@
     'stockAdjustment.show' => App\Models\StockAdjustment::class,
   ];
   $selected = $productTypeId ? $productTypes->firstWhere('product_type_id', $productTypeId) : null;
-  $qty = fn ($value) => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
+  $qty = fn ($value) => number_format((float) $value, 2);
 @endphp
 <section class="section">
   <div class="section-body">

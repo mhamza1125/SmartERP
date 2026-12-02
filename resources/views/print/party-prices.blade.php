@@ -6,7 +6,7 @@
 --}}
 @php
   $isVendor = $partyType === 'vendor';
-  $money = fn ($v) => rtrim(rtrim(number_format((float) $v, 3), '0'), '.');
+  $money = fn ($v) => number_format((float) $v, 2);
 @endphp
 
 @section('title', ($isVendor ? 'Vendor' : 'Customer').'_Price_List_'.($party->party_no ?? '').'_'.date('d-m-Y'))

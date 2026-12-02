@@ -55,9 +55,9 @@
                               }
                             @endphp
                             @if (isset($item->material_id))
-                              {{ number_format($astock->total_received + $astock->stockIn - $astock->stockOut - $astock->total_returned) ?? 'N/A' }}
+                              {{ number_format($astock->total_received + $astock->stockIn - $astock->stockOut - $astock->total_returned, 2) ?? 'N/A' }}
                             @else
-                              {{ number_format($astock->stockIn - $astock->stockOut) ?? 'N/A' }}
+                              {{ number_format($astock->stockIn - $astock->stockOut, 2) ?? 'N/A' }}
                             @endif
                           </td>
                         </tr>

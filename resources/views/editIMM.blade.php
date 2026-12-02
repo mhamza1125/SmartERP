@@ -107,7 +107,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="quantityMaterial" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="quantityMaterial" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -137,7 +137,7 @@
                             <td>{{$item->name}}
                               <input type="hidden" name="material_id[]" value="{{$item->material_id}}">
                             </td>
-                            <td>{{$item->quantity}}
+                            <td>{{ number_format((float) ($item->quantity ?? 0), 2) }}
                               <input type="hidden" name="quantity[]" value="{{$item->quantity}}"></td>
                             </td>
                             <td>

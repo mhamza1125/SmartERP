@@ -150,7 +150,7 @@
                 <div class="col-md-4">
                   <div class="form-group">
                     <label>Employee Salary (Optional)</label>
-                    <input type="number" min="0" class="form-control" name="salary" value="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="salary" value="0">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Employee Salary</div>
                   </div>
@@ -158,7 +158,7 @@
                 <div class="col-md-4">
                   <div class="form-group">
                     <label>Opening Balance</label>
-                    <input type="number" class="form-control" name="credit" required value="{{old('credit') ?? '0'}}">
+                    <input type="number" step="0.01" class="form-control" name="credit" required value="{{old('credit') ?? '0'}}">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Opening Balance</div>
                   </div>

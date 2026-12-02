@@ -89,7 +89,7 @@
                           <td>{{$item->name}}</td>
                           @if(isset($item->purchase_id) && !isset($item->return_material_id))
                             <td>Purchase</td>
-                            <td>{{$item->total_received}} {{$item->uname}}</td>
+                            <td>{{ number_format((float) ($item->total_received ?? 0), 2) }} {{$item->uname}}</td>
                             <td></td>
                             {{-- <td>{{(new DateTime($item->timestamp))->format('Y-m-d')}}</td> --}}
                             <td>
@@ -97,7 +97,7 @@
                             </td>
                           @elseif(isset($item->purchase_id) && isset($item->return_material_id))
                             <td>Return</td>
-                            <td>{{$item->total_returned}} {{$item->uname}}</td>
+                            <td>{{ number_format((float) ($item->total_returned ?? 0), 2) }} {{$item->uname}}</td>
                             <td></td>
                             {{-- <td>{{(new DateTime($item->timestamp))->format('Y-m-d')}}</td> --}}
                             <td>
@@ -105,7 +105,7 @@
                             </td>
                           @elseif(isset($item->stock_type) && $item->stock_type == 1)
                             <td>Receive Issuance</td>
-                            <td>{{$item->quantity}} {{$item->uname}}</td>
+                            <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{$item->uname}}</td>
                             <td></td>
                             {{-- <td>{{(new DateTisme($item->timestamp))->format('Y-m-d')}}</td> --}}
                             <td>
@@ -114,7 +114,7 @@
                           @elseif(isset($item->stock_type) && $item->stock_type == 2)
                             <td>Issuance</td> 
                             <td></td>
-                            <td>{{$item->quantity}} {{$item->uname}}</td>
+                            <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{$item->uname}}</td>
                             {{-- <td>{{(new DateTime($item->timestamp))->format('Y-m-d')}}</td> --}}
                             <td>
                               @if(auth()->user()->can('show', App\Models\Stock::class))<a href="{{ route('stock.show', $item->stock_id) }}" class="btn btn-info btn-sm">View</a>@endif

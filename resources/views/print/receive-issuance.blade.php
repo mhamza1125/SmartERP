@@ -124,7 +124,7 @@
                         N/A
                     @endif
                 </td>
-                <td class="text-right">{{ number_format($item->quantity ?? 0) }}</td>
+                <td class="text-right">{{ number_format($item->quantity ?? 0, 2) }}</td>
                 <td>{{ $item->uname ?? $item->puname ?? 'N/A' }}</td>
             </tr>
             @endforeach

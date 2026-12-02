@@ -28,7 +28,7 @@ class DeliveryReturnRequest extends FormRequest
             'return_reason' => 'required|string|max:255',
             'description' => 'nullable|string',
             'stock_item_id.*' => 'required|integer|exists:stock_items,stock_item_id',
-            'return_quantity.*' => 'required|numeric|min:0',
+            'return_quantity.*' => 'required|numeric|min:0|decimal:0,2',
             'reason.*' => 'nullable|string|max:255',
         ];
     }

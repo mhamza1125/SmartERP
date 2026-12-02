@@ -122,7 +122,7 @@
                 <td class="code">{{ $item->article_no }}</td>
                 <td>{{ $item->name }}</td>
                 <td class="text-center">{{ $item->hname ?? 'N/A' }}</td>
-                <td class="num">{{ number_format($item->quantity) }}</td>
+                <td class="num">{{ number_format($item->quantity, 2) }}</td>
                 <td class="num">{{ number_format(ceil($item->quantity * ($item->bqty ?? 1))) }}</td>
             </tr>
             @endforeach
@@ -130,7 +130,7 @@
         <tfoot>
             <tr>
                 <td colspan="4" class="text-right">Total</td>
-                <td class="num">{{ number_format($deliveryItem->sum('quantity') ?? 0) }}</td>
+                <td class="num">{{ number_format($deliveryItem->sum('quantity') ?? 0, 2) }}</td>
                 <td class="num">{{ number_format($deliveryItem->sum(function($item) { return ceil($item->quantity * ($item->bqty ?? 1)); }) ?? 0) }}</td>
             </tr>
         </tfoot>

@@ -23,6 +23,8 @@ class PtcReceiveRequest extends FormRequest
     {
         return [
             'issue_id' => 'nullable|integer',
+            'r_quantity' => 'nullable|array',
+            'r_quantity.*' => 'nullable|numeric|min:0|decimal:0,2',
             'stock_date' => 'required|date',
             'employee_id' => 'required|integer|min:1',
             'table_name' => 'nullable|in:employee,vendor',

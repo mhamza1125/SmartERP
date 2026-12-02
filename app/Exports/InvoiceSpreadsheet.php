@@ -25,7 +25,7 @@ class InvoiceSpreadsheet
 {
     private const NUMBER = '#,##0.00';
 
-    private const QTY = '#,##0.##';
+    private const QTY = '#,##0.00';
 
     private const HEAD_FILL = 'E9EEF5';
 
@@ -503,7 +503,7 @@ class InvoiceSpreadsheet
 
     private function qtyText(float $quantity): string
     {
-        return rtrim(rtrim(number_format($quantity, 2), '0'), '.');
+        return number_format($quantity, 2);
     }
 
     /** Local file of the company logo (same choice as printLogoUrl()), if it is an image PhpSpreadsheet can embed. */

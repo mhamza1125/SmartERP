@@ -25,10 +25,10 @@ class StockUpdateRequest extends FormRequest
             'stock_type' => 'nullable|in:1,2',
             'stock_status' => 'nullable|in:0,1,2,4',
             'quantity' => 'nullable|array',
-            'quantity.*' => 'nullable|numeric|min:0',
+            'quantity.*' => 'nullable|numeric|min:0|decimal:0,2',
             'batch_qty' => 'nullable|array',
             'batch_qty.*' => 'nullable|array',
-            'batch_qty.*.*' => 'nullable|numeric|min:0',
+            'batch_qty.*.*' => 'nullable|numeric|min:0|decimal:0,2',
             'image' => 'nullable|array',
             'image.*' => Uploads::imageRules(),
         ];

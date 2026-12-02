@@ -76,15 +76,15 @@
                           <td>{{ $firstItem->sname }}</td>
                           <td>
                             @if($totalStock > 0)
-                              <span class="badge badge-success">{{ number_format($totalStock) }} {{ $firstItem->uname }}</span>
+                              <span class="badge badge-success">{{ number_format($totalStock, 2) }} {{ $firstItem->uname }}</span>
                             @else
                               <span class="badge badge-secondary">0 {{ $firstItem->uname }}</span>
                             @endif
                           </td>
-                          <td>{{ number_format($freeStock) }}</td>
+                          <td>{{ number_format($freeStock, 2) }}</td>
                           <td>
                             @if($reservedStock != 0)
-                              <span class="badge badge-warning" title="{{ $usableBatches->whereNotNull('order_id')->groupBy('job_no')->map(fn ($rows, $jobNo) => $jobNo . ': ' . number_format($rows->sum('balance')))->implode(', ') }}">{{ number_format($reservedStock) }}</span>
+                              <span class="badge badge-warning" title="{{ $usableBatches->whereNotNull('order_id')->groupBy('job_no')->map(fn ($rows, $jobNo) => $jobNo . ': ' . number_format($rows->sum('balance'), 2))->implode(', ') }}">{{ number_format($reservedStock, 2) }}</span>
                             @else
                               0
                             @endif
@@ -135,7 +135,7 @@
                             <sub style="color: #6c757d;">{{$item->location}}</sub>
                           @endif
                         </td>
-                        <td>{{number_format($item->total_received + $item->stockIn - $item->stockOut - $item->total_returned)}} {{$item->uname}}</td>
+                        <td>{{number_format($item->total_received + $item->stockIn - $item->stockOut - $item->total_returned, 2)}} {{$item->uname}}</td>
                       </tr>
                     @endforeach
                   </tbody>
@@ -189,9 +189,9 @@
               <strong>Product:</strong> {{ $firstItem->name }} |
               <strong>Article:</strong> {{ $firstItem->article_no }} |
               <strong>Size:</strong> {{ $firstItem->sname }} |
-              <strong>Usable Stock:</strong> {{ number_format($totalStock) }} {{ $firstItem->uname }}
+              <strong>Usable Stock:</strong> {{ number_format($totalStock, 2) }} {{ $firstItem->uname }}
               @if($rejectionStock != 0)
-                | <strong class="text-warning">Rejection:</strong> {{ number_format($rejectionStock) }} {{ $firstItem->uname }}
+                | <strong class="text-warning">Rejection:</strong> {{ number_format($rejectionStock, 2) }} {{ $firstItem->uname }}
               @endif
             </div>
             @php $rejectedAt = $rejectionByStage[$productTypeId] ?? collect(); @endphp
@@ -205,7 +205,7 @@
                   @foreach($rejectedAt as $bucket)
                     <tr>
                       <td>{{ $bucket->stage_name }}</td>
-                      <td class="text-right">{{ number_format($bucket->quantity) }} {{ $firstItem->uname }}</td>
+                      <td class="text-right">{{ number_format($bucket->quantity, 2) }} {{ $firstItem->uname }}</td>
                     </tr>
                   @endforeach
                 </tbody>
@@ -238,31 +238,31 @@
                     <tr>
                       <td>{{ $loop->iteration }}</td>
                       <td><span class="badge badge-primary">{{ $stageItem->stname ?? 'N/A' }}</span></td>
-                      <td>{{ number_format($stageItem->stockIn) }}</td>
-                      <td>{{ number_format($stageItem->stockOut) }}</td>
+                      <td>{{ number_format($stageItem->stockIn, 2) }}</td>
+                      <td>{{ number_format($stageItem->stockOut, 2) }}</td>
                       <td>
                         @if($stageStock > 0)
-                          <span class="badge badge-success">{{ number_format($stageStock) }} {{ $stageItem->uname }}</span>
+                          <span class="badge badge-success">{{ number_format($stageStock, 2) }} {{ $stageItem->uname }}</span>
                         @elseif($stageStock < 0)
-                          <span class="badge badge-danger">{{ number_format($stageStock) }} {{ $stageItem->uname }}</span>
+                          <span class="badge badge-danger">{{ number_format($stageStock, 2) }} {{ $stageItem->uname }}</span>
                         @else
                           <span class="badge badge-secondary">0 {{ $stageItem->uname }}</span>
                         @endif
                       </td>
-                      <td>{{ number_format($stageBatches->whereNull('order_id')->sum('balance')) }}</td>
-                      <td>{{ number_format($stageBatches->whereNotNull('order_id')->sum('balance')) }}</td>
+                      <td>{{ number_format($stageBatches->whereNull('order_id')->sum('balance'), 2) }}</td>
+                      <td>{{ number_format($stageBatches->whereNotNull('order_id')->sum('balance'), 2) }}</td>
                     </tr>
                   @endforeach
                 </tbody>
                 <tfoot>
                   <tr class="table-info">
                     <th colspan="4" class="text-right">Usable Stock:</th>
-                    <th colspan="3"><span class="badge badge-success">{{ number_format($totalStock) }} {{ $firstItem->uname }}</span></th>
+                    <th colspan="3"><span class="badge badge-success">{{ number_format($totalStock, 2) }} {{ $firstItem->uname }}</span></th>
                   </tr>
                   @if($rejectionStock != 0)
                   <tr class="table-warning">
                     <th colspan="4" class="text-right">Rejection Stock (Excluded):</th>
-                    <th colspan="3"><span class="badge badge-warning">{{ number_format($rejectionStock) }} {{ $firstItem->uname }}</span></th>
+                    <th colspan="3"><span class="badge badge-warning">{{ number_format($rejectionStock, 2) }} {{ $firstItem->uname }}</span></th>
                   </tr>
                   @endif
                 </tfoot>
@@ -298,7 +298,7 @@
                           @endif
                         </td>
                         <td>{{ $stageNames[$batch->stage_id] ?? ($batch->stage_id ? 'Stage ' . $batch->stage_id : 'N/A') }}</td>
-                        <td class="{{ $batch->balance < 0 ? 'text-danger' : '' }}">{{ number_format($batch->balance) }} {{ $firstItem->uname }}</td>
+                        <td class="{{ $batch->balance < 0 ? 'text-danger' : '' }}">{{ number_format($batch->balance, 2) }} {{ $firstItem->uname }}</td>
                       </tr>
                     @endforeach
                   </tbody>

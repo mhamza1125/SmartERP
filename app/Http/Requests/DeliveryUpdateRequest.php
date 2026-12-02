@@ -34,13 +34,17 @@ class DeliveryUpdateRequest extends FormRequest
             'delivery_method' => 'required',
             'delivery_status' => ['required', Rule::in(array_keys(Delivery::STATUSES))],
             'fi_no' => 'nullable|string|max:255',
-            'freight_charges' => 'nullable|numeric|min:0',
+            'freight_charges' => 'nullable|numeric|min:0|decimal:0,2',
             'delivery_date' => 'nullable|date',
             'quantity' => 'nullable|array',
-            'quantity.*' => 'nullable|numeric|min:0',
+            'quantity.*' => 'nullable|numeric|min:0|decimal:0,2',
+            'debit' => 'nullable|array',
+            'debit.*' => 'nullable|numeric|min:0|decimal:0,2',
+            'totalQty' => 'nullable|array',
+            'totalQty.*' => 'nullable|numeric|min:0|decimal:0,2',
             'batch_qty' => 'nullable|array',
             'batch_qty.*' => 'nullable|array',
-            'batch_qty.*.*' => 'nullable|numeric|min:0',
+            'batch_qty.*.*' => 'nullable|numeric|min:0|decimal:0,2',
         ];
     }
 }

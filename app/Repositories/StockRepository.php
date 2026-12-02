@@ -200,7 +200,7 @@ class StockRepository implements GlobalInterface
             $workWages = explode('|', $stock->work_wages);
             $totalWages = 0;
             foreach ($workWages as $wage) {
-                $totalWages += (int) $wage * $quantity;
+                $totalWages += round((float) $wage * (float) $quantity, 2);
             }
 
             // Add the total wages to the corresponding grouped record
@@ -270,7 +270,7 @@ class StockRepository implements GlobalInterface
             $workWages = explode('|', $stock->work_wages);
             $totalWages = 0;
             foreach ($workWages as $wage) {
-                $totalWages += (int) $wage * $quantity;
+                $totalWages += round((float) $wage * (float) $quantity, 2);
             }
 
             // Add total_wages attribute to stock
@@ -303,7 +303,7 @@ class StockRepository implements GlobalInterface
             $workWages = explode('|', $stock->work_wages);
             $totalWages = 0;
             foreach ($workWages as $wage) {
-                $totalWages += (int) $wage * $quantity;
+                $totalWages += round((float) $wage * (float) $quantity, 2);
             }
 
             // Add total_wages attribute to stock

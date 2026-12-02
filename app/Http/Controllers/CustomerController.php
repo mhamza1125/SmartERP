@@ -287,6 +287,7 @@ class CustomerController extends Controller
     public function update(Request $request, $id)
     {
         $this->authorize('edit', Customer::class);
+        $request->validate(['credit' => 'nullable|numeric|decimal:0,2']); // opening balance
         $getId = $this->customerRepository->update($id, $request->input());
         if ($request->hasFile('image')) {
             foreach ($request->file('image') as $file) {

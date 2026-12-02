@@ -83,18 +83,18 @@
                             <input type="hidden" name="purchase_item_id[]" value="{{$item->purchase_item_id}}">
                           </td>
                           <td class="form-group">
-                            <span class="received">{{$item->received}}</span> / <span class="total">{{$item->quantity}}</span>
+                            <span class="received">{{$item->received}}</span> / <span class="total">{{ number_format($item->quantity, 2) }}</span>
                           </td>
                           <td class="form-group">
-                            <input type="number" class="receive-qty form-control" name="quantity[]" placeholder="0" value="{{$qty}}" style="width:100px">
+                            <input type="number" step="0.01" class="receive-qty form-control" name="quantity[]" placeholder="0" value="{{$qty}}" style="width:100px">
                           </td>
                           <td class="form-group d-none">
-                            <input type="number" class="pending_qty form-control" name="pending_qty[]" placeholder="0" value="{{$receiveMaterial[$key]['pending_qty']}}" style="width:100px">
-                            <input type="number" class="approved_qty form-control" name="approved_qty[]" placeholder="0" value="{{$receiveMaterial[$key]['approved_qty']}}" style="width:100px">
-                            <input type="number" class="rejected_qty form-control" name="rejected_qty[]" placeholder="0" value="{{$receiveMaterial[$key]['rejected_qty']}}" style="width:100px">
+                            <input type="number" step="0.01" class="pending_qty form-control" name="pending_qty[]" placeholder="0" value="{{$receiveMaterial[$key]['pending_qty']}}" style="width:100px">
+                            <input type="number" step="0.01" class="approved_qty form-control" name="approved_qty[]" placeholder="0" value="{{$receiveMaterial[$key]['approved_qty']}}" style="width:100px">
+                            <input type="number" step="0.01" class="rejected_qty form-control" name="rejected_qty[]" placeholder="0" value="{{$receiveMaterial[$key]['rejected_qty']}}" style="width:100px">
                           </td>
                           <td class="form-group">
-                            <input type="text" class="remaining form-control" value="{{$item->quantity - $item->received - $qty}}" style="width:100px" readonly>
+                            <input type="text" class="remaining form-control" value="{{ number_format($item->quantity - $item->received - $qty, 2, '.', '') }}" style="width:100px" readonly>
                           </td>
                           <td>
                             <input type="text" class="form-control datepicker" name="inspection_date[]" required value="{{$receiveMaterial[$key]['inspection_date']}}">

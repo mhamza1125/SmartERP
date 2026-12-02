@@ -33,7 +33,7 @@
                       <td>{{$item->vendor_no}}</td>
                       <td>{{$item->fname}}</td>
                       <td>{{$item->vtname}}</td>
-                      <td>{{number_format($item->balance)}}</td>
+                      <td>{{number_format($item->balance, 2)}}</td>
                       <td>
                         @if(auth()->user()->can('show', App\Models\Vendor::class))<a href="{{ route('vendor.show', $item->vendor_id) }}" class="btn btn-info btn-sm">View</a>@endif
                         @can('edit', App\Models\Vendor::class)<a href="{{ route('vendor.edit', $item->vendor_id) }}" class="btn btn-primary btn-sm">Edit</a>@endcan

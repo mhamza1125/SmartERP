@@ -34,12 +34,12 @@ class PurchaseRequest extends FormRequest
             'material_id.*' => 'required',
             'product_type_id.*' => 'required',
             'product_stage_id.*' => 'required',
-            'quantity.*' => 'required|numeric|min:0.01',
+            'quantity.*' => 'required|numeric|min:0.01|decimal:0,2',
             'amaterial_id.*' => 'required',
-            'aquantity.*' => 'required|numeric|min:0',
+            'aquantity.*' => 'required|numeric|min:0|decimal:0,2',
             'bmaterial_id.*' => 'required',
-            'bquantity.*' => 'required|numeric|min:0',
-            'price.*' => 'required|numeric|min:0',
+            'bquantity.*' => 'required|numeric|min:0|decimal:0,2',
+            'price.*' => 'required|numeric|min:0|decimal:0,2',
         ];
     }
 

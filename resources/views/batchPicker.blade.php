@@ -27,9 +27,9 @@
                 <span class="badge badge-success">Free</span>
               @endif
             </td>
-            <td class="small align-middle text-right py-0 text-nowrap">{{ number_format($batch->balance) }} left</td>
+            <td class="small align-middle text-right py-0 text-nowrap">{{ number_format($batch->balance, 2) }} left</td>
             <td class="py-0" style="width: 90px">
-              <input type="number" step="any" min="0" max="{{ $batch->balance }}" class="form-control form-control-sm batch-qty-input"
+              <input type="number" step="0.01" min="0" max="{{ $batch->balance }}" class="form-control form-control-sm batch-qty-input"
                 name="batch_qty[{{ $pinKey }}][{{ $batch->batch_id }}]" value="{{ $values[$batch->batch_id] }}" placeholder="0">
             </td>
           </tr>

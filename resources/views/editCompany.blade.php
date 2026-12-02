@@ -87,14 +87,14 @@
                                     <div class="col-md-4">
                                         <div class="form-group">
                                             <label>Overtime Rate <small class="text-muted">(x normal hourly wage)</small></label>
-                                            <input type="number" step="0.05" min="0" max="10" class="form-control" name="overtime_multiplier" value="{{ old('overtime_multiplier', $company->overtime_multiplier ?? 2) }}">
+                                            <input type="number" step="0.01" min="0" max="10" class="form-control" name="overtime_multiplier" value="{{ old('overtime_multiplier', $company->overtime_multiplier ?? 2) }}">
                                             <small class="form-text text-muted">e.g. 2 = overtime paid at double the hourly wage</small>
                                         </div>
                                     </div>
                                     <div class="col-md-4">
                                         <div class="form-group">
                                             <label>Late Deduction <small class="text-muted">(x normal hourly wage)</small></label>
-                                            <input type="number" step="0.05" min="0" max="10" class="form-control" name="late_multiplier" value="{{ old('late_multiplier', $company->late_multiplier ?? 1) }}">
+                                            <input type="number" step="0.01" min="0" max="10" class="form-control" name="late_multiplier" value="{{ old('late_multiplier', $company->late_multiplier ?? 1) }}">
                                             <small class="form-text text-muted">Late hours are deducted at this rate</small>
                                         </div>
                                     </div>

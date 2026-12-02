@@ -51,9 +51,9 @@
                         <span class="badge badge-success">Free stock</span>
                       @endif
                     </td></tr>
-                    <tr><td><b>Usable Stock:</b> {{ number_format($batch->balance) }} {{ $batch->unit_name }}
+                    <tr><td><b>Usable Stock:</b> {{ number_format($batch->balance, 2) }} {{ $batch->unit_name }}
                       @if($batch->rejected != 0)
-                        &middot; <span class="text-warning">Rejected: {{ number_format($batch->rejected) }}</span>
+                        &middot; <span class="text-warning">Rejected: {{ number_format($batch->rejected, 2) }}</span>
                       @endif
                     </td></tr>
                     @if($batch->description)
@@ -75,9 +75,9 @@
                     @forelse($batch->stages as $stage)
                       <tr>
                         <td>{{ $stage->stage_name }}</td>
-                        <td>{{ number_format($stage->qty_in) }}</td>
-                        <td>{{ number_format($stage->qty_out) }}</td>
-                        <td class="{{ $stage->balance < 0 ? 'text-danger' : '' }}">{{ number_format($stage->balance) }}</td>
+                        <td>{{ number_format($stage->qty_in, 2) }}</td>
+                        <td>{{ number_format($stage->qty_out, 2) }}</td>
+                        <td class="{{ $stage->balance < 0 ? 'text-danger' : '' }}">{{ number_format($stage->balance, 2) }}</td>
                       </tr>
                     @empty
                       <tr><td colspan="4" class="text-muted text-center">No stock left in this batch.</td></tr>
@@ -95,7 +95,7 @@
                         <tr>
                           <td><a href="{{ route('batch.show', $origin->batch_id) }}">{{ $origin->batch_no }}</a></td>
                           <td>{{ $origin->stage_name ?? 'No stage' }}</td>
-                          <td>{{ number_format($origin->quantity) }}</td>
+                          <td>{{ number_format($origin->quantity, 2) }}</td>
                         </tr>
                       @endforeach
                     </tbody>
@@ -158,13 +158,13 @@
                               <label>Stage</label>
                               <select class="form-control" name="stage_id" required>
                                 @foreach($splittableStages as $stage)
-                                  <option value="{{ $stage->stage_id }}" @selected(old('stage_id') == $stage->stage_id)>{{ $stage->stage_name }} ({{ number_format($stage->balance) }})</option>
+                                  <option value="{{ $stage->stage_id }}" @selected(old('stage_id') == $stage->stage_id)>{{ $stage->stage_name }} ({{ number_format($stage->balance, 2) }})</option>
                                 @endforeach
                               </select>
                             </div>
                             <div class="form-group col-md-4">
                               <label>Quantity</label>
-                              <input type="number" step="any" min="0" class="form-control" name="quantity" value="{{ old('quantity') }}" required>
+                              <input type="number" step="0.01" min="0" class="form-control" name="quantity" value="{{ old('quantity') }}" required>
                             </div>
                             <div class="form-group col-md-4">
                               <label>Date</label>
@@ -223,8 +223,8 @@
                         @endif
                       </td>
                       <td>{{ $movement->stage_name }}</td>
-                      <td>{{ $movement->qty_in ? number_format($movement->qty_in) : '' }}</td>
-                      <td>{{ $movement->qty_out ? number_format($movement->qty_out) : '' }}</td>
+                      <td>{{ $movement->qty_in ? number_format($movement->qty_in, 2) : '' }}</td>
+                      <td>{{ $movement->qty_out ? number_format($movement->qty_out, 2) : '' }}</td>
                       <td>{{ $movement->place }}</td>
                       <td>{{ $movement->job_no }}</td>
                     </tr>

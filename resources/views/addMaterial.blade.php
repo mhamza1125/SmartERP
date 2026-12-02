@@ -104,7 +104,7 @@
                 <div class="col-md-6">
                   <div class="form-group">
                     <label>Opening Stock</label>
-                    <input type="number" step="0.001" class="form-control" name="quantity" required value="0">
+                    <input type="number" step="0.01" class="form-control" name="quantity" required value="0">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Opening Stock</div>
                   </div>

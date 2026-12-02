@@ -1131,8 +1131,8 @@ class StockController extends Controller
                 ->get();
 
             foreach ($issuedPtcs as $ptc) {
-                if (preg_match('/\[QTY:(\d+)\]/i', $ptc->description, $matches)) {
-                    $alreadyIssuedQty += (int)$matches[1];
+                if (preg_match('/\[QTY:(\d+(?:\.\d+)?)\]/i', $ptc->description, $matches)) {
+                    $alreadyIssuedQty += (float) $matches[1];
                 }
             }
         }
@@ -1271,6 +1271,9 @@ class StockController extends Controller
             'start_stage_id' => 'required',
             'end_stage_id' => 'required',
             'start_from' => 'nullable|in:' . Stock::START_FROM_STOCK . ',' . Stock::START_FROM_MATERIALS,
+            'product_quantity' => 'nullable|numeric|gt:0|decimal:0,2',
+            'quantity' => 'nullable|array',
+            'quantity.*' => 'nullable|numeric|min:0|decimal:0,2',
         ]);
 
         $productTypeId = $request->input('ptc_product_type_id');
@@ -1303,7 +1306,8 @@ class StockController extends Controller
 
         // Create PTC master record
         // Store product_quantity in description with format [QTY:X]
-        $productQty = $request->input('product_quantity', 1);
+        // Up to 2 decimals, written without trailing zeros ("10", "10.5", "10.37")
+        $productQty = rtrim(rtrim(number_format(max(0, (float) $request->input('product_quantity', 1)), 2, '.', ''), '0'), '.') ?: '1';
         $description = '[QTY:' . $productQty . ']' . ($request->input('description') ? ' ' . $request->input('description') : '');
 
         $ptcData = [
@@ -1856,6 +1860,10 @@ class StockController extends Controller
     public function ptcUpdate(Request $request, $id)
     {
         $this->authorize('edit', Stock::class);
+        $request->validate([
+            'quantity' => 'nullable|array',
+            'quantity.*' => 'nullable|numeric|min:0|decimal:0,2',
+        ]);
 
         $ptc = Stock::where('stock_id', $id)->where('is_ptc_master', 1)->first();
 

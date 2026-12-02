@@ -71,7 +71,7 @@
                 <td class="code">{{ $item->article_no }}</td>
                 <td>{{ $item->pname }}</td>
                 <td class="text-center">{{ $item->name }}</td>
-                <td class="num">{{ number_format($item->quantity) }}</td>
+                <td class="num">{{ number_format($item->quantity, 2) }}</td>
                 <td class="num">{{ number_format($item->price ?? 0, 2) }}</td>
                 <td class="num">{{ number_format($item->quantity * ($item->price ?? 0), 2) }}</td>
             </tr>

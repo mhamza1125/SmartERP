@@ -106,7 +106,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="quantityMaterial" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="quantityMaterial" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">

@@ -54,10 +54,10 @@
                 <td class="text-center">{{ $item->article_no }}</td>
                 <td class="text-left">{{ $item->pname }}</td>
                 <td class="text-center">{{ $item->name }}</td>
-                <td class="num">{{ number_format($item->quantity) }}</td>
-                <td class="num">{{ number_format($stock['total_stock'] ?? 0) }}</td>
-                <td class="num">{{ number_format($stock['finished_stock'] ?? 0) }}</td>
-                <td class="num">{{ number_format($stock['unfinished_stock'] ?? 0) }}</td>
+                <td class="num">{{ number_format($item->quantity, 2) }}</td>
+                <td class="num">{{ number_format($stock['total_stock'] ?? 0, 2) }}</td>
+                <td class="num">{{ number_format($stock['finished_stock'] ?? 0, 2) }}</td>
+                <td class="num">{{ number_format($stock['unfinished_stock'] ?? 0, 2) }}</td>
             </tr>
             @endforeach
         </tbody>

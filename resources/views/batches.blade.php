@@ -72,12 +72,12 @@
                       </td>
                       <td>
                         @forelse($batch->stages as $stage)
-                          <span class="badge {{ $stage->balance < 0 ? 'badge-danger' : 'badge-light' }}">{{ $stage->stage_name }}: {{ number_format($stage->balance) }}</span>
+                          <span class="badge {{ $stage->balance < 0 ? 'badge-danger' : 'badge-light' }}">{{ $stage->stage_name }}: {{ number_format($stage->balance, 2) }}</span>
                         @empty
                           <span class="text-muted">Empty</span>
                         @endforelse
                       </td>
-                      <td>{{ number_format($batch->balance) }} {{ $batch->unit_name }}</td>
+                      <td>{{ number_format($batch->balance, 2) }} {{ $batch->unit_name }}</td>
                       <td>
                         @if(auth()->user()->can('show', App\Models\StockBatch::class))<a href="{{ route('batch.show', $batch->batch_id) }}" class="btn btn-sm btn-info" title="Batch history">
                           <i class="fas fa-eye"></i>

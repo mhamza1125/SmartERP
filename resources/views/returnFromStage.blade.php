@@ -26,8 +26,8 @@
   </select>
   <select class="form-control form-control-sm mt-1 js-rejected-at {{ $current === $rejected ? '' : 'd-none' }}" name="rejected_stage_id[]" title="Stage the pieces were rejected at">
     @foreach($stages as $stage)
-      <option value="{{ $stage->head_id }}" @selected((int) ($selectedRejected ?? -1) === (int) $stage->head_id)>Rejected at {{ $stage->name }} ({{ number_format((float) ($buckets[$stage->head_id] ?? 0)) }} in stock)</option>
+      <option value="{{ $stage->head_id }}" @selected((int) ($selectedRejected ?? -1) === (int) $stage->head_id)>Rejected at {{ $stage->name }} ({{ number_format((float) ($buckets[$stage->head_id] ?? 0), 2) }} in stock)</option>
     @endforeach
-    <option value="0" @selected($current === $rejected && (int) ($selectedRejected ?? -1) === 0)>Stage not recorded ({{ number_format((float) ($buckets[0] ?? 0)) }} in stock)</option>
+    <option value="0" @selected($current === $rejected && (int) ($selectedRejected ?? -1) === 0)>Stage not recorded ({{ number_format((float) ($buckets[0] ?? 0), 2) }} in stock)</option>
   </select>
 @endif

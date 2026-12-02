@@ -433,7 +433,7 @@ $(document).ready(function() {
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <input type="number" step="0.001" class="form-control" name="opening_stock_quantity[]" placeholder="Quantity" min="0" required>
+                    <input type="number" step="0.01" class="form-control" name="opening_stock_quantity[]" placeholder="Quantity" min="0" required>
                 </div>
                 <div class="col-md-3">
                     <button type="button" class="btn btn-sm btn-danger remove-opening-stock">
@@ -517,7 +517,7 @@ $(document).ready(function() {
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <input type="number" step="0.001" class="form-control" name="component_quantity[]" placeholder="Quantity" min="0.001" value="1" required>
+                    <input type="number" step="0.01" class="form-control" name="component_quantity[]" placeholder="Quantity" min="0.01" value="1" required>
                 </div>
                 <div class="col-md-3">
                     <button type="button" class="btn btn-sm btn-danger remove-product-component">

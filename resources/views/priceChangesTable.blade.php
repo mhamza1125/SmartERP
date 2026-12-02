@@ -9,7 +9,7 @@
   $filters = ($filters ?? false) && $changes->count() > 1;
   $tableId = 'priceChanges-'.$partyType.'-'.\Illuminate\Support\Str::random(6);
   $col = $showParty ? 1 : 0; // the Item column follows Date (and Vendor / Customer)
-  $money = fn ($v) => $v === null ? '-' : rtrim(rtrim(number_format((float) $v, 3), '0'), '.');
+  $money = fn ($v) => $v === null ? '-' : number_format((float) $v, 2);
   $canOpenDoc = auth()->user()->can('show', $isVendor ? App\Models\Purchase::class : App\Models\Order::class);
   $canOpenItem = [
       'material' => auth()->user()->can('show', App\Models\Material::class),

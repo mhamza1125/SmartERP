@@ -34,6 +34,7 @@ class CustomerRequest extends FormRequest
             'country_id' => 'required',
             'address' => '',
             'description' => '',
+            'credit' => 'nullable|numeric|decimal:0,2', // opening balance (not a customers column)
             'image' => 'nullable|array',
             'image.*' => Uploads::imageRules(),
         ];

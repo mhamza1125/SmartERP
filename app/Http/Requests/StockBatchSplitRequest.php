@@ -19,7 +19,7 @@ class StockBatchSplitRequest extends FormRequest
     {
         return [
             'stage_id' => 'required|integer|min:0',
-            'quantity' => 'required|numeric|gt:0',
+            'quantity' => 'required|numeric|gt:0|decimal:0,2',
             'order_id' => 'nullable|integer|exists:orders,order_id',
             'transfer_date' => 'required|date',
             'note' => 'nullable|string|max:500',

@@ -91,8 +91,8 @@
                           <td>{{ $item->stage_name ?? 'N/A' }}</td>
                           <td>{{ $item->size_name ?? 'N/A' }}</td>
                           <td>{{ $item->product_unit ?? $item->material_unit ?? 'N/A' }}</td>
-                          <td>{{ number_format($item->original_quantity) }}</td>
-                          <td>{{ number_format($item->quantity) }}</td>
+                          <td>{{ number_format($item->original_quantity, 2) }}</td>
+                          <td>{{ number_format($item->quantity, 2) }}</td>
                           <td>{{ $item->reason ?? 'N/A' }}</td>
                         </tr>
                       @endforeach
@@ -124,7 +124,7 @@
               <div class="col-md-12">
                 <div class="alert alert-info">
                   <h6>Return Summary</h6>
-                  <p class="mb-0"><strong>Total Items Returned:</strong> {{ $returnItems->count() }} | <strong>Total Quantity Returned:</strong> {{ number_format($returnItems->sum('quantity')) }}</p>
+                  <p class="mb-0"><strong>Total Items Returned:</strong> {{ $returnItems->count() }} | <strong>Total Quantity Returned:</strong> {{ number_format($returnItems->sum('quantity'), 2) }}</p>
                 </div>
               </div>
             </div>

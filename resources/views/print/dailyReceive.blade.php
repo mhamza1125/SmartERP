@@ -59,7 +59,7 @@
                     <td>{{ $item->sname ?? 'N/A' }}</td>
                 @endif
                 <td>{{ $item->stname ?? 'N/A' }}</td>
-                <td class="text-right">{{ $item->stockIn ?? '0' }} {{ $item->puname ?? '' }}</td>
+                <td class="text-right">{{ number_format((float) ($item->stockIn ?? 0), 2) }} {{ $item->puname ?? '' }}</td>
             </tr>
             @php 
                 $product_id = $item->product_id; 

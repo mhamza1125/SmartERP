@@ -381,10 +381,10 @@
                                 <td>{{$item->stname}}
                                   <input type="hidden" name="stage_id[]" value="{{$item->stage_id}}" required>
                                 </td>
-                                <td>{{number_format($item->quantity)}} / {{number_format($item->stockOutDelivered)}}</td>
-                                <td>{{number_format($remainingQty)}}</td>
+                                <td>{{number_format($item->quantity, 2)}} / {{number_format($item->stockOutDelivered, 2)}}</td>
+                                <td>{{number_format($remainingQty, 2)}}</td>
                                 <td>{{$item->bqty > 0 ? number_format(1/$item->bqty) : '0'}} {{$item->uname}}</td>
-                                <td>{{number_format($availableQty)}} {{$item->uname}} / {{number_format($availableQty*$item->bqty, 2)}} boxes
+                                <td>{{number_format($availableQty, 2)}} {{$item->uname}} / {{number_format($availableQty*$item->bqty, 2)}} boxes
                                   @if($showPicker)
                                     @include('batchPicker', ['item' => $item])
                                   @else
@@ -392,7 +392,7 @@
                                   @endif
                                 </td>
                                 <td class="form-group">
-                                  <input type="number" class="form-control quantity-input" name="quantity[]" value="{{$existingDeliveredQty}}" min="0" max="{{$deliverableQty}}" data-bqty="{{$item->bqty}}" data-remaining="{{$remainingQty}}" style="width:100px">
+                                  <input type="number" step="0.01" class="form-control quantity-input" name="quantity[]" value="{{$existingDeliveredQty}}" min="0" max="{{$deliverableQty}}" data-bqty="{{$item->bqty}}" data-remaining="{{$remainingQty}}" style="width:100px">
                                 </td>
                                 <td class="form-group">
                                   <input type="number" class="form-control bqty-input" value="{{$existingDeliveredQty * $item->bqty}}" style="width:100px" readonly>
@@ -454,14 +454,14 @@
                                 <td>{{$item->stname}}
                                   <input type="hidden" name="stage_id[]" value="{{$item->stage_id}}" required>
                                 </td>
-                                <td>{{number_format($item->quantity)}} / {{number_format($item->stockOutDelivered)}}</td>
-                                <td>{{number_format($remainingQty)}}</td>
+                                <td>{{number_format($item->quantity, 2)}} / {{number_format($item->stockOutDelivered, 2)}}</td>
+                                <td>{{number_format($remainingQty, 2)}}</td>
                                 <td>{{$item->bqty > 0 ? number_format(1/$item->bqty) : '0'}} {{$item->uname}}</td>
-                                <td>{{number_format($availableQty)}} {{$item->uname}} / {{number_format($availableQty*$item->bqty, 2)}} boxes
+                                <td>{{number_format($availableQty, 2)}} {{$item->uname}} / {{number_format($availableQty*$item->bqty, 2)}} boxes
                                   @include('batchPicker', ['item' => $item])
                                 </td>
                                 <td class="form-group">
-                                  <input type="number" class="form-control quantity-input" name="quantity[]" value="{{$existingDeliveredQty}}" min="0" max="{{$deliverableQty}}" data-bqty="{{$item->bqty}}" data-remaining="{{$remainingQty}}" style="width:100px">
+                                  <input type="number" step="0.01" class="form-control quantity-input" name="quantity[]" value="{{$existingDeliveredQty}}" min="0" max="{{$deliverableQty}}" data-bqty="{{$item->bqty}}" data-remaining="{{$remainingQty}}" style="width:100px">
                                 </td>
                                 <td class="form-group">
                                   <input type="number" class="form-control bqty-input" value="{{$existingDeliveredQty * $item->bqty}}" style="width:100px" readonly>
@@ -534,7 +534,7 @@
                 <div class="col-md-5">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="squantity" placeholder="0" id="vehicleQty">
+                    <input type="number" step="0.01" min="0" class="form-control" name="squantity" placeholder="0" id="vehicleQty">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -573,49 +573,49 @@
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 1</label>
-                    <input type="text" class="form-control" name="sQty1[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty1[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 2</label>
-                    <input type="text" class="form-control" name="sQty2[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty2[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 3</label>
-                    <input type="text" class="form-control" name="sQty3[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty3[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 4</label>
-                    <input type="text" class="form-control" name="sQty4[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty4[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 5</label>
-                    <input type="text" class="form-control" name="sQty5[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty5[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 6</label>
-                    <input type="text" class="form-control" name="sQty6[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty6[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 7</label>
-                    <input type="text" class="form-control" name="sQty7[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty7[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
                   <div class="form-group">
                     <label>Row 8</label>
-                    <input type="text" class="form-control" name="sQty8[]" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sQty8[]" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -693,7 +693,7 @@
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Amount</label>
-                    <input type="number" min="0" class="form-control" name="sdebit">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sdebit">
                   </div>
                 </div>
                 <div class="col-md-3">

@@ -185,8 +185,8 @@
           success: function(response) {
             if (response.balance !== undefined) {
               var balance = parseFloat(response.balance);
-              var balanceText = balance.toLocaleString();
-              // var balanceText = 'PKR ' + balance.toLocaleString();
+              var balanceText = balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              // var balanceText = 'PKR ' + balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
               if (balance > 0) {
                 balanceText += ' (Customer owes us)';
                 $('#outstanding_balance').removeClass('text-danger').addClass('text-success');

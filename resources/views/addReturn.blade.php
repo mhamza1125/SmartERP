@@ -85,10 +85,10 @@
                             @endif
                             <input type="hidden" name="receive_material_id[]" value="{{$item->receive_material_id}}"></td>
                           <td>{{$item->hname}}</td>
-                          <td class="js-receive-qty">{{$item->rqty}} / {{$item->quantity}}</td>
+                          <td class="js-receive-qty">{{ number_format((float) ($item->rqty ?? 0), 2) }} / {{$item->quantity}}</td>
                           <td style="min-width: 200px">@include('returnFromStage', ['isMaterial' => $receive['purchase_type'] == 'material', 'selectedStage' => old('stage_id.'.$loop->index), 'selectedRejected' => old('rejected_stage_id.'.$loop->index)])</td>
                           <td>
-                            <input type="number" class="form-control return-qty" name="quantity[]" placeholder="0">
+                            <input type="number" step="0.01" class="form-control return-qty" name="quantity[]" placeholder="0">
                           </td>
                           <td><textarea class="form-control" name="remarks[]"></textarea></td>
                         </tr>

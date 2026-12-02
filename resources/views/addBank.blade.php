@@ -33,7 +33,7 @@
                 <div class="col-md-5" id="admin">
                   <div class="form-group">
                     <label>Opening Balance</label>
-                    <input type="number" class="form-control" name="credit" id="credit" value="0">
+                    <input type="number" step="0.01" class="form-control" name="credit" id="credit" value="0">
                     <input type="hidden" name="banker_id" readonly value="0">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Opening Balane</div>

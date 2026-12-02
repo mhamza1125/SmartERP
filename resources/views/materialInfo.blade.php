@@ -33,8 +33,8 @@
                     <td><b>Last Purchase Price (Pkr): </b> {{$material['cprice']}}</td>
                   </tr>
                   <tr>
-                    <td><b>Current Stock: </b> {{ number_format($currentStock ?? 0) }} {{$material['uname']}}</td>
-                    <td><b>Opening Stock: </b> {{ number_format($material['quantity'] ?? 0) }} {{$material['uname']}}</td>
+                    <td><b>Current Stock: </b> {{ number_format($currentStock ?? 0, 2) }} {{$material['uname']}}</td>
+                    <td><b>Opening Stock: </b> {{ number_format($material['quantity'] ?? 0, 2) }} {{$material['uname']}}</td>
                     <td><b>Current Stock Value (Pkr): </b> {{ isset($material['cprice']) ? number_format(($currentStock ?? 0) * $material['cprice'], 2) : 'N/A' }}</td>
                   </tr>
                   <tr>

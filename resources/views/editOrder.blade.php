@@ -128,13 +128,13 @@
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="quantity" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="quantity" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Price (Customer Currency)</label>
-                    <input type="number" min="0" class="form-control" name="price" id="price" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="price" id="price" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -173,13 +173,13 @@
                           <input type="hidden" name="product_stage_id[]" value="{{$item->product_stage_id}}">
                         </td>
                         </td>
-                        <td>{{$item->quantity}}
+                        <td>{{ number_format((float) ($item->quantity ?? 0), 2) }}
                           <input type="hidden" name="quantity[]" value="{{$item->quantity}}">
                         </td>
-                        <td>{{$item->price}} {{$item->cname}}
+                        <td>{{ number_format((float) ($item->price ?? 0), 2) }} {{$item->cname}}
                           <input type="hidden" name="price[]" value="{{$item->price}}">
                         </td>
-                        <td>{{$item->quantity * $item->price}}
+                        <td>{{ number_format($item->quantity * $item->price, 2) }}
                           <input type="hidden" name="total[]" value="{{$item->total}}">
                         </td>
                         <td><button class="deleteRowBtn btn btn-danger">X</button></td>

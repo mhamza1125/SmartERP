@@ -37,7 +37,7 @@
                     @php
                       // Extract quantity from description [QTY:X] format
                       $ptcQty = 1;
-                      if (preg_match('/\[QTY:(\d+)\]/', $item->description ?? '', $matches)) {
+                      if (preg_match('/\[QTY:(\d+(?:\.\d+)?)\]/', $item->description ?? '', $matches)) {
                           $ptcQty = $matches[1];
                       }
                     @endphp
@@ -47,7 +47,7 @@
                       <td>PTC-{{$item->stock_no}}</td>
                       <td>{{$item->job_no ?? 'Default PTC'}}</td>
                       <td>{{$item->product_name}} - {{$item->size_name}}</td>
-                      <td>{{$ptcQty}}</td>
+                      <td>{{ number_format((float) ($ptcQty), 2) }}</td>
                       <td>{{$item->current_stage_name ?? '-'}}</td>
                       <td>
                         @if($item->stock_status == 6)

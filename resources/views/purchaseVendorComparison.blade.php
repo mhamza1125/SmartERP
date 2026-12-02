@@ -4,7 +4,7 @@
 --}}
 @php
   $unit = $unit ?? '';
-  $qty = fn ($value) => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
+  $qty = fn ($value) => number_format((float) $value, 2);
   $cheapest = $comparison->min('last_price');
 @endphp
 @if($comparison->count())

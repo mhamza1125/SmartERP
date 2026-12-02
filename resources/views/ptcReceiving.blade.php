@@ -43,8 +43,8 @@
                 <div class="alert alert-light border">
                   <strong>Product on this issuance:</strong>
                   @foreach($issuedProducts as $line)
-                    Issued {{ $line['issued'] + 0 }} | Received {{ $line['received'] + 0 }} |
-                    <strong class="{{ $line['outstanding'] > 0 ? 'text-danger' : 'text-success' }}">Outstanding {{ $line['outstanding'] + 0 }}</strong>
+                    Issued {{ number_format((float) $line['issued'], 2) }} | Received {{ number_format((float) $line['received'], 2) }} |
+                    <strong class="{{ $line['outstanding'] > 0 ? 'text-danger' : 'text-success' }}">Outstanding {{ number_format((float) $line['outstanding'], 2) }}</strong>
                   @endforeach
                   <br><small class="text-muted">Received product goes into this PTC's stock (not general stock). Use the Rejected stage for damaged pieces.</small>
                 </div>
@@ -224,7 +224,7 @@
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="r_quantityProduct" placeholder="0" id="r_quantityProduct">
+                    <input type="number" step="0.01" min="0" class="form-control" name="r_quantityProduct" placeholder="0" id="r_quantityProduct">
                   </div>
                 </div>
                 <div class="col-md-2">
@@ -253,10 +253,10 @@
                     @foreach($issuedComponents as $component)
                       <tr>
                         <td>{{ $component->component_article_no }} - {{ $component->component_name }} ({{ $component->component_size }})</td>
-                        <td class="text-right">{{ $component->issued_quantity + 0 }}</td>
-                        <td class="text-right">{{ $component->unused_quantity + 0 }}</td>
-                        <td class="text-right {{ $component->damaged_quantity > 0 ? 'text-danger' : '' }}">{{ $component->damaged_quantity + 0 }}</td>
-                        <td class="text-right font-weight-bold">{{ $component->receivable_quantity + 0 }}</td>
+                        <td class="text-right">{{ number_format((float) $component->issued_quantity, 2) }}</td>
+                        <td class="text-right">{{ number_format((float) $component->unused_quantity, 2) }}</td>
+                        <td class="text-right {{ $component->damaged_quantity > 0 ? 'text-danger' : '' }}">{{ number_format((float) $component->damaged_quantity, 2) }}</td>
+                        <td class="text-right font-weight-bold">{{ number_format((float) $component->receivable_quantity, 2) }}</td>
                       </tr>
                     @endforeach
                   </tbody>
@@ -273,7 +273,7 @@
                           <option value="{{ $component->component_product_type_id }}"
                             data-receivable="{{ $component->receivable_quantity }}"
                             data-unit="{{ $component->component_unit ?? 'Pcs' }}">
-                            {{ $component->component_article_no }} - {{ $component->component_name }} ({{ $component->component_size }}) | Receivable: {{ number_format($component->receivable_quantity) }}
+                            {{ $component->component_article_no }} - {{ $component->component_name }} ({{ $component->component_size }}) | Receivable: {{ number_format($component->receivable_quantity, 2) }}
                           </option>
                         @endif
                       @endforeach
@@ -299,7 +299,7 @@
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" step="1" class="form-control" name="r_quantityComponent" placeholder="0" id="r_quantityComponent">
+                    <input type="number" min="0" step="0.01" class="form-control" name="r_quantityComponent" placeholder="0" id="r_quantityComponent">
                   </div>
                 </div>
                 <div class="col-md-2">
@@ -377,7 +377,7 @@
                                   <td>{{$item->article_no}} - Size {{$item->sname}}</td>
                                   <td>{{$item->stage}}</td>
                                 @endif
-                                <td>{{$item->quantity}} {{($item->uname)? $item->uname:$item->puname}}</td>
+                                <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{($item->uname)? $item->uname:$item->puname}}</td>
                                 <td>{{ $item->pqty != 0 ? bcdiv($item->quantity, $item->pqty, 1) : '0' }} Units</td>
                               </tr>
                             @endforeach
@@ -421,7 +421,7 @@
                                   <td>{{$item->article_no}} - Size {{$item->sname}}</td>
                                   <td>{{$item->stage}}</td>
                                 @endif
-                                <td>{{$item->total_quantity}} {{($item->uname)? $item->uname:$item->puname}}</td>
+                                <td>{{ number_format((float) ($item->total_quantity ?? 0), 2) }} {{($item->uname)? $item->uname:$item->puname}}</td>
                               </tr>
                             @endforeach
                           @endif
@@ -569,7 +569,7 @@ $(document).ready(function() {
       '<td>' + componentText + ' <span class="badge badge-info">Component</span></td>' +
       '<td>' + conditionBadge + '</td>' +
       '<td>-</td>' +
-      '<td>' + quantity + ' ' + unit +
+      '<td>' + erpMoney(quantity) + ' ' + unit +
         '<input type="hidden" name="r_quantity[]" value="' + quantity + '">' +
         '<input type="hidden" name="r_product_type_id[]" value="0">' +
         '<input type="hidden" name="r_material_id[]" value="0">' +

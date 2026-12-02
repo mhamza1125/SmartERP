@@ -96,7 +96,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="quantityMaterial" placeholder="0" id="quantityMaterial">
+                    <input type="number" step="0.01" min="0" class="form-control" name="quantityMaterial" placeholder="0" id="quantityMaterial">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -154,7 +154,7 @@
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="quantityProduct" placeholder="0" id="quantityProduct">
+                    <input type="number" step="0.01" min="0" class="form-control" name="quantityProduct" placeholder="0" id="quantityProduct">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -202,7 +202,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" step="1" class="form-control" name="quantityComponent" placeholder="0" id="quantityComponent">
+                    <input type="number" min="0" step="0.01" class="form-control" name="quantityComponent" placeholder="0" id="quantityComponent">
                   </div>
                 </div>
                 <div class="col-md-2">
@@ -286,7 +286,7 @@
                                   <td>{{$item->article_no}} - Size {{$item->sname}}</td>
                                   <td>{{$item->stage}}</td>
                                 @endif
-                                <td>{{$item->quantity}} {{($item->uname)? $item->uname:$item->puname}}</td>
+                                <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{($item->uname)? $item->uname:$item->puname}}</td>
                                 <td>{{ $item->pqty != 0 ? bcdiv($item->quantity, $item->pqty, 1) : '0' }} Units</td>
                               </tr>
                             @endforeach
@@ -334,7 +334,7 @@
                                   <td>{{$item->article_no}} - Size {{$item->sname}}</td>
                                   <td>{{$item->stage}}</td>
                                 @endif
-                                <td>{{$item->total_quantity}} {{($item->uname)? $item->uname:$item->puname}}</td>
+                                <td>{{ number_format((float) ($item->total_quantity ?? 0), 2) }} {{($item->uname)? $item->uname:$item->puname}}</td>
                               </tr>
                             @endforeach
                           @endif
@@ -421,7 +421,7 @@
         '<td>' + componentText + ' <span class="badge badge-warning">Component</span></td>' +
         '<td>-</td>' +
         '<td>-</td>' +
-        '<td>' + quantity + ' ' + unit +
+        '<td>' + erpMoney(quantity) + ' ' + unit +
           '<input type="hidden" name="material_id[]" value="0">' +
           '<input type="hidden" name="product_type_id[]" value="' + productTypeId + '">' +
           '<input type="hidden" name="stage_id[]" value="0">' +

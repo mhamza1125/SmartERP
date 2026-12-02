@@ -32,7 +32,7 @@ class VendorRequest extends FormRequest
             'phone1' => 'required|max:255',
             'cperson' => '',
             'phone2' => '',
-            'credit' => 'required|max:255',
+            'credit' => 'required|numeric|decimal:0,2',
             'balance_type' => 'required|max:255',
             'address' => 'required|max:255',
             'description' => '',

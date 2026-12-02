@@ -131,9 +131,9 @@
                             <td>{{ $item->article_no ?? 'N/A' }}</td>
                             <td>{{ $item->hname ?? 'N/A' }}</td>
                             <td>{{ $item->sname ?? 'N/A' }}</td>
-                            <td>{{ number_format($item->quantity) }} {{ $item->puname ?? $item->uname }}</td>
-                            <td>{{ number_format($item->returned_qty) }} {{ $item->puname ?? $item->uname }}</td>
-                            <td>{{ number_format($item->returnable_qty) }} {{ $item->puname ?? $item->uname }}</td>
+                            <td>{{ number_format($item->quantity, 2) }} {{ $item->puname ?? $item->uname }}</td>
+                            <td>{{ number_format($item->returned_qty, 2) }} {{ $item->puname ?? $item->uname }}</td>
+                            <td>{{ number_format($item->returnable_qty, 2) }} {{ $item->puname ?? $item->uname }}</td>
                             <td>
                               <input type="number" name="return_quantity[]" class="form-control" min="0" max="{{ $item->returnable_qty }}" step="0.01" placeholder="0">
                             </td>

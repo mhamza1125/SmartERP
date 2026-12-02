@@ -121,7 +121,7 @@ class PartyPriceRepository implements GlobalInterface
             $row = PartyPrice::where('party_type', $partyType)->where('party_id', $partyId)
                 ->where($key)->lockForUpdate()->first();
             $old = $row ? (float) $row->price : null;
-            if ($row && round($old, 3) === round($price, 3)) {
+            if ($row && round($old, 2) === round($price, 2)) {
                 return false;
             }
 
@@ -178,7 +178,7 @@ class PartyPriceRepository implements GlobalInterface
                 continue;
             }
             $previous = $sameParty ? ($before['lines'][$id]['price'] ?? null) : null;
-            if ($previous !== null && round($previous, 3) === round($line['price'], 3)) {
+            if ($previous !== null && round($previous, 2) === round($line['price'], 2)) {
                 continue; // unchanged line of an edited document
             }
             $this->set($partyType, (int) $after['party_id'], $line['key'], $line['price'], $source, $docId);

@@ -75,7 +75,7 @@
             @php
               // Extract quantity from description [QTY:X] format
               $ptcQty = 1;
-              if (preg_match('/\[QTY:(\d+)\]/', $ptc->description ?? '', $matches)) {
+              if (preg_match('/\[QTY:(\d+(?:\.\d+)?)\]/', $ptc->description ?? '', $matches)) {
                   $ptcQty = $matches[1];
               }
               $startStageRow = $stages->firstWhere('head_id', $ptc->start_stage_id ?: $ptc->issue_for);
@@ -112,7 +112,7 @@
               </div>
               <div>
                 <span class="ptc-fact-label">Order Qty / PTC Qty</span>
-                <span class="ptc-fact-value">{{ $orderQuantity ?? '-' }} / {{ $ptcQty }}</span>
+                <span class="ptc-fact-value">{{ $orderQuantity !== null ? number_format((float) $orderQuantity, 2) : '-' }} / {{ number_format((float) $ptcQty, 2) }}</span>
               </div>
               <div>
                 <span class="ptc-fact-label">Started From</span>
@@ -156,8 +156,8 @@
                     <div class="ptc-stage-note">
                       {{ $label }}
                       @if($stageRow->issuance_count)
-                        <br>Rcvd {{ $stageRow->received + 0 }}@if($stageRow->issued) / Iss {{ $stageRow->issued + 0 }}@endif
-                        @if($stageRow->outstanding > 0)<br><span class="text-danger">Out {{ $stageRow->outstanding + 0 }}</span>@endif
+                        <br>Rcvd {{ number_format((float) $stageRow->received, 2) }}@if($stageRow->issued) / Iss {{ number_format((float) $stageRow->issued, 2) }}@endif
+                        @if($stageRow->outstanding > 0)<br><span class="text-danger">Out {{ number_format((float) $stageRow->outstanding, 2) }}</span>@endif
                       @endif
                     </div>
                   </div>
@@ -212,9 +212,9 @@
                         <td>@include('ptcStageMove', ['move' => $stageMoves[$issuance->stock_id] ?? null])</td>
                         <td class="text-nowrap">{{ formatDate($issuance->stock_date) }}</td>
                         <td>{{ $issuance->employee_name ?? $issuance->vendor_name ?? '-' }}</td>
-                        <td class="num">{{ $balance ? collect($balance['products'])->sum('issued') + 0 : '-' }}</td>
-                        <td class="num">{{ $balance ? $balance['produced'] + 0 : '-' }}</td>
-                        <td class="num {{ $balance && $balance['outstanding'] > 0 ? 'text-danger font-weight-bold' : 'text-muted' }}">{{ $balance ? $balance['outstanding'] + 0 : '-' }}</td>
+                        <td class="num">{{ $balance ? number_format((float) collect($balance['products'])->sum('issued'), 2) : '-' }}</td>
+                        <td class="num">{{ $balance ? number_format((float) $balance['produced'], 2) : '-' }}</td>
+                        <td class="num {{ $balance && $balance['outstanding'] > 0 ? 'text-danger font-weight-bold' : 'text-muted' }}">{{ $balance ? number_format((float) $balance['outstanding'], 2) : '-' }}</td>
                         <td class="text-nowrap">
                           @if(($balance['status'] ?? null) === 'received')
                             <span class="badge badge-success"><i class="fas fa-check"></i> Received</span>
@@ -281,10 +281,10 @@
                       <tr>
                         <td>{{ $vs->article_no }} - {{ $vs->product_name }} ({{ $vs->size_name }})</td>
                         <td><span class="badge badge-primary">{{ $vs->stage_name ?? 'N/A' }}</span></td>
-                        <td class="num">{{ $vs->received + 0 }}</td>
-                        <td class="num">{{ $vs->transferred + 0 }}</td>
-                        <td class="num">{{ $vs->released + 0 }}</td>
-                        <td class="num"><strong>{{ $vs->available + 0 }}</strong></td>
+                        <td class="num">{{ number_format((float) $vs->received, 2) }}</td>
+                        <td class="num">{{ number_format((float) $vs->transferred, 2) }}</td>
+                        <td class="num">{{ number_format((float) $vs->released, 2) }}</td>
+                        <td class="num"><strong>{{ number_format((float) $vs->available, 2) }}</strong></td>
                         <td>
                           @php
                             // Stock at the PTC's end stage (or later) has no stage left to be transferred to
@@ -340,20 +340,20 @@
                         <tr>
                           <td><span class="badge badge-info">Material</span></td>
                           <td>{{ $row->name }}</td>
-                          <td class="num">{{ $row->issued + 0 }} {{ $row->unit }}</td>
-                          <td class="num">{{ $row->returned + 0 }} {{ $row->unit }}</td>
+                          <td class="num">{{ number_format((float) $row->issued, 2) }} {{ $row->unit }}</td>
+                          <td class="num">{{ number_format((float) $row->returned, 2) }} {{ $row->unit }}</td>
                           <td class="num text-muted">-</td>
-                          <td class="num">{{ $row->consumed + 0 }} {{ $row->unit }}</td>
+                          <td class="num">{{ number_format((float) $row->consumed, 2) }} {{ $row->unit }}</td>
                         </tr>
                       @endforeach
                       @foreach($consumption['components'] as $row)
                         <tr>
                           <td><span class="badge badge-warning">Component</span></td>
                           <td>{{ $row->article_no }} - {{ $row->name }} ({{ $row->size_name }})</td>
-                          <td class="num">{{ $row->issued + 0 }}</td>
-                          <td class="num" title="Unused {{ $row->unused + 0 }}, damaged {{ $row->damaged + 0 }}">{{ $row->unused + 0 }}</td>
-                          <td class="num {{ $row->damaged > 0 ? 'text-danger' : '' }}">{{ $row->damaged + 0 }}</td>
-                          <td class="num">{{ $row->consumed + 0 }}</td>
+                          <td class="num">{{ number_format((float) $row->issued, 2) }}</td>
+                          <td class="num" title="Unused {{ number_format((float) $row->unused, 2) }}, damaged {{ number_format((float) $row->damaged, 2) }}">{{ number_format((float) $row->unused, 2) }}</td>
+                          <td class="num {{ $row->damaged > 0 ? 'text-danger' : '' }}">{{ number_format((float) $row->damaged, 2) }}</td>
+                          <td class="num">{{ number_format((float) $row->consumed, 2) }}</td>
                         </tr>
                       @endforeach
                     </tbody>
@@ -364,7 +364,7 @@
 
             @php
               // Remove [QTY:X] from description for display
-              $cleanDescription = trim(preg_replace('/\s*\[QTY:\d+\]/', '', $ptc->description ?? ''));
+              $cleanDescription = trim(preg_replace('/\s*\[QTY:\d+(?:\.\d+)?\]/', '', $ptc->description ?? ''));
             @endphp
             @if($cleanDescription)
               <div class="ptc-section">
@@ -494,7 +494,7 @@
                         </td>
                         <td>{{ $item->product_name ?? 'N/A' }} - {{ $item->size_name ?? 'N/A' }} ({{ $item->stage_name ?? 'N/A' }})</td>
                       @endif
-                      <td>{{ $item->quantity }}</td>
+                      <td>{{ number_format((float) ($item->quantity ?? 0), 2) }}</td>
                       @if($movement->stock_type == 1)
                         <td>{{ $item->work_logs ?? '-' }}</td>
                       @endif
@@ -593,7 +593,7 @@
                               <td><span class="badge badge-success">Product</span></td>
                               <td>{{ $item->product_name ?? 'N/A' }} - {{ $item->size_name ?? 'N/A' }} ({{ $item->stage_name ?? 'N/A' }})</td>
                             @endif
-                            <td>{{ $item->quantity }}</td>
+                            <td>{{ number_format((float) ($item->quantity ?? 0), 2) }}</td>
                             <td>{{ $item->work_logs ?? '-' }}</td>
                           </tr>
                         @empty
@@ -634,11 +634,11 @@
             <p class="mb-3">
               <strong>{{ $vs->article_no }} - {{ $vs->product_name }} ({{ $vs->size_name }})</strong>
               at <span class="badge badge-primary">{{ $vs->stage_name ?? 'N/A' }}</span><br>
-              Available in this PTC: <strong>{{ $vs->available + 0 }}</strong>
+              Available in this PTC: <strong>{{ number_format((float) $vs->available, 2) }}</strong>
             </p>
             <div class="form-group">
               <label>Quantity to Release <span class="text-danger">*</span></label>
-              <input type="number" class="form-control" name="quantity" min="0.0001" max="{{ $vs->available }}" step="any" required>
+              <input type="number" class="form-control" name="quantity" min="0.01" max="{{ $vs->available }}" step="0.01" required>
               <small class="form-text text-muted">Only the released quantity becomes available in general stock (and to other PTCs). The rest stays in this PTC.</small>
             </div>
             <div class="form-group">

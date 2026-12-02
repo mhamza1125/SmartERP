@@ -109,7 +109,7 @@
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" step="any" min="0" class="form-control" id="pick_qty" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" id="pick_qty" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -213,7 +213,7 @@
           hidden('product_type_id', isMaterial ? '' : line.product_type_id), hidden('stage_id', isMaterial ? '' : line.stage_id),
           hidden('rejected_stage_id', !isMaterial && +line.stage_id === REJECTED ? line.rejected_stage_id : '')))
         .append($('<td>').text(stage))
-        .append($('<td class="text-right">').text(line.quantity).append(hidden('quantity', line.quantity)))
+        .append($('<td class="text-right">').text(erpMoney(line.quantity)).append(hidden('quantity', line.quantity)))
         .append($('<td>').append($('<button type="button" class="btn btn-danger btn-sm js-remove">X</button>')));
       $('#linesTable tbody').append($row);
       index++;

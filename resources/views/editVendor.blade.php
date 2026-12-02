@@ -133,7 +133,7 @@
                         $obType = $openingBalance->debit ? 'debit' : 'credit';
                       }
                     @endphp
-                    <input type="number" class="form-control" name="credit" required value="{{old('credit') ?? $obAmount}}">
+                    <input type="number" step="0.01" class="form-control" name="credit" required value="{{old('credit') ?? $obAmount}}">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Opening Balance</div>
                   </div>

@@ -41,7 +41,7 @@
                             $expenseAmount = $transaction['debit'];
                         }
                       @endphp
-                      <tr><td><b>Amount:</b> {{number_format($expenseAmount)}}</td></tr>
+                      <tr><td><b>Amount:</b> {{number_format($expenseAmount, 2)}}</td></tr>
                       <tr><td><b>Amount in Words:</b> {{ numberToWordsWithCurrency($expenseAmount) }}</td></tr>
                     @if($transaction['description'])<tr><td><b>Detail:</b></td></tr>
                     <tr><td colspan="3">@php echo $transaction['description'] @endphp</td></tr>@endif

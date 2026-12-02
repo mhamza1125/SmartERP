@@ -95,8 +95,8 @@
                 <td>{{ $item->article_no ?? 'N/A' }}</td>
                 <td>{{ $item->size_name ?? 'N/A' }}</td>
                 <td>{{ $item->stage_name ?? 'N/A' }}</td>
-                <td class="text-right">{{ number_format($item->original_quantity) }}</td>
-                <td class="text-right">{{ number_format($item->quantity) }}</td>
+                <td class="text-right">{{ number_format($item->original_quantity, 2) }}</td>
+                <td class="text-right">{{ number_format($item->quantity, 2) }}</td>
                 <td>{{ $item->product_unit ?? $item->material_unit ?? 'N/A' }}</td>
                 <td>{{ $item->reason ?? 'N/A' }}</td>
             </tr>
@@ -115,7 +115,7 @@
         </div>
         <div class="summary-row">
             <span class="summary-label">Total Quantity Returned:</span>
-            <span class="summary-value">{{ number_format($returnItems->sum('quantity')) }}</span>
+            <span class="summary-value">{{ number_format($returnItems->sum('quantity'), 2) }}</span>
         </div>
     </div>
 </div>

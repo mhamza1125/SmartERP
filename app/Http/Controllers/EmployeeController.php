@@ -291,7 +291,7 @@ class EmployeeController extends Controller
                 $workWages = explode('|', $wage->work_wages);
                 $itemWages = 0;
                 foreach ($workWages as $wageAmount) {
-                    $itemWages += (int) $wageAmount * $wage->quantity;
+                    $itemWages += round((float) $wageAmount * (float) $wage->quantity, 2);
                 }
                 $totalWages += $itemWages;
 
@@ -368,6 +368,10 @@ class EmployeeController extends Controller
     public function update(Request $request, $id)
     {
         $this->authorize('edit', Employee::class);
+        $request->validate([
+            'salary' => 'nullable|numeric|min:0|decimal:0,2',
+            'credit' => 'nullable|numeric|decimal:0,2', // opening balance
+        ]);
         $updateData = $request->input();
 
         // Process JSON array fields - filter out empty entries

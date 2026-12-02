@@ -43,7 +43,7 @@
     @endif
     <div class="meta-field">
         <span class="meta-label">Total QTY</span>
-        <span class="meta-value mono">{{ number_format($totalQuantity) }}</span>
+        <span class="meta-value mono">{{ number_format($totalQuantity, 2) }}</span>
     </div>
     @if(!empty($uom))
     <div class="meta-field">
@@ -108,7 +108,7 @@
                 <td class="text-center">{{ $item->article_no }}</td>
                 <td class="text-left">{{ $item->pname }}</td>
                 <td class="text-center">{{ $item->name }}</td>
-                <td class="num">{{ number_format($item->quantity) }}</td>
+                <td class="num">{{ number_format($item->quantity, 2) }}</td>
                 <td class="num">{{ number_format($item->price ?? 0, 2) }}</td>
                 <td class="num">{{ number_format(\App\Support\InvoiceTotals::lineTotal($item), 2) }}</td>
             </tr>
@@ -117,7 +117,7 @@
         <tfoot>
             <tr>
                 <td colspan="4" class="text-right">Total</td>
-                <td class="num">{{ number_format($totalQuantity) }}</td>
+                <td class="num">{{ number_format($totalQuantity, 2) }}</td>
                 <td></td>
                 <td class="num">{{ number_format($totalOriginal, 2) }}</td>
             </tr>

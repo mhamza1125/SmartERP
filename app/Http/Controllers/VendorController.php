@@ -351,7 +351,7 @@ class VendorController extends Controller
                 $workWages = explode('|', $wage->work_wages);
                 $itemWages = 0;
                 foreach ($workWages as $wageAmount) {
-                    $itemWages += (int) $wageAmount * $wage->quantity;
+                    $itemWages += round((float) $wageAmount * (float) $wage->quantity, 2);
                 }
                 $totalWages += $itemWages;
 
@@ -449,6 +449,7 @@ class VendorController extends Controller
     public function update(Request $request, $id)
     {
         $this->authorize($this->vendorRepository->isContractor($id) ? 'contractors_edit' : 'edit', Vendor::class);
+        $request->validate(['credit' => 'nullable|numeric|decimal:0,2']); // opening balance
         $materialIds = $request->input('material_id');
         $materialIds = $materialIds ? implode('|', $materialIds) : '0';
         $productIds = $request->input('product_id');

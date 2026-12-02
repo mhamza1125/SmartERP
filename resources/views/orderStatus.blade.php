@@ -101,45 +101,45 @@
                         <td>{{$item->product_name}}</td>
                         <td>{{$item->size_name}}</td>
                         <td>{{$item->stage_name}}</td>
-                        <td>{{number_format($item->ordered_quantity)}} {{$item->unit_name}}</td>
+                        <td>{{number_format($item->ordered_quantity, 2)}} {{$item->unit_name}}</td>
 
                         <td>
                           @if($totalStock > 0)
-                          <span class="badge badge-success">{{ number_format($totalStock) }} {{$item->unit_name}}</span>
+                          <span class="badge badge-success">{{ number_format($totalStock, 2) }} {{$item->unit_name}}</span>
                           @elseif($totalStock < 0)
-                          <span class="badge badge-danger">{{ number_format($totalStock) }} {{$item->unit_name}}</span>
+                          <span class="badge badge-danger">{{ number_format($totalStock, 2) }} {{$item->unit_name}}</span>
                           @else
                           <span class="badge badge-secondary">0 {{$item->unit_name}}</span>
                           @endif
                         </td>
 
                         <td>
-                          <span class="badge badge-success">{{number_format($item->delivered_quantity)}} {{$item->unit_name}}</span>
+                          <span class="badge badge-success">{{number_format($item->delivered_quantity, 2)}} {{$item->unit_name}}</span>
                         </td>
                         <td>
                           @if($item->returned_quantity > 0)
-                          <span class="badge badge-danger">{{number_format($item->returned_quantity)}} {{$item->unit_name}}</span>
+                          <span class="badge badge-danger">{{number_format($item->returned_quantity, 2)}} {{$item->unit_name}}</span>
                           @else
                           <span class="badge badge-secondary">0 {{$item->unit_name}}</span>
                           @endif
                         </td>
                         <td>
                           @if($item->remaining_quantity > 0)
-                          <span class="badge badge-warning">{{number_format($item->remaining_quantity)}} {{$item->unit_name}}</span>
+                          <span class="badge badge-warning">{{number_format($item->remaining_quantity, 2)}} {{$item->unit_name}}</span>
                           @else
                           <span class="badge badge-success">0 {{$item->unit_name}}</span>
                           @endif
                         </td>
                         <td>
-                          {{ number_format($item->reserved_ready) }}
+                          {{ number_format($item->reserved_ready, 2) }}
                           @if($item->free_ready > 0)
-                            <br><small class="text-muted" title="Free stock at this stage, usable by any order">+{{ number_format($item->free_ready) }} free</small>
+                            <br><small class="text-muted" title="Free stock at this stage, usable by any order">+{{ number_format($item->free_ready, 2) }} free</small>
                           @endif
                         </td>
-                        <td>{{ number_format($item->reserved_other + $item->in_production) }}</td>
+                        <td>{{ number_format($item->reserved_other + $item->in_production, 2) }}</td>
                         <td>
                           @if($item->to_make > 0)
-                          <span class="badge badge-danger">{{ number_format($item->to_make) }} {{$item->unit_name}}</span>
+                          <span class="badge badge-danger">{{ number_format($item->to_make, 2) }} {{$item->unit_name}}</span>
                           @else
                           <span class="badge badge-success">0</span>
                           @endif
@@ -269,8 +269,8 @@ $totalStock = $stageItems->sum(function($item) { return $item->stockIn - $item->
           <strong>Product:</strong> {{ $firstItem->name }} |
           <strong>Article:</strong> {{ $firstItem->article_no }} |
           <strong>Size:</strong> {{ $firstItem->sname }} |
-          <strong>Ordered:</strong> {{ number_format($firstItem->ordered_qty ?? 0) }} {{ $firstItem->uname }} |
-          <strong>Total Stock:</strong> {{ number_format($totalStock) }} {{ $firstItem->uname }}
+          <strong>Ordered:</strong> {{ number_format($firstItem->ordered_qty ?? 0, 2) }} {{ $firstItem->uname }} |
+          <strong>Total Stock:</strong> {{ number_format($totalStock, 2) }} {{ $firstItem->uname }}
         </div>
         <div class="table-responsive">
           <table class="table table-striped table-bordered">
@@ -289,13 +289,13 @@ $totalStock = $stageItems->sum(function($item) { return $item->stockIn - $item->
               <tr>
                 <td>{{ $loop->iteration }}</td>
                 <td><span class="badge badge-primary">{{ $stageItem->stname ?? 'N/A' }}</span></td>
-                <td>{{ number_format($stageItem->stockIn) }}</td>
-                <td>{{ number_format($stageItem->stockOut) }}</td>
+                <td>{{ number_format($stageItem->stockIn, 2) }}</td>
+                <td>{{ number_format($stageItem->stockOut, 2) }}</td>
                 <td>
                   @if($stageStock > 0)
-                  <span class="badge badge-success">{{ number_format($stageStock) }} {{ $stageItem->uname }}</span>
+                  <span class="badge badge-success">{{ number_format($stageStock, 2) }} {{ $stageItem->uname }}</span>
                   @elseif($stageStock < 0)
-                    <span class="badge badge-danger">{{ number_format($stageStock) }} {{ $stageItem->uname }}</span>
+                    <span class="badge badge-danger">{{ number_format($stageStock, 2) }} {{ $stageItem->uname }}</span>
                     @else
                     <span class="badge badge-secondary">0 {{ $stageItem->uname }}</span>
                     @endif
@@ -308,9 +308,9 @@ $totalStock = $stageItems->sum(function($item) { return $item->stockIn - $item->
                 <th colspan="4" class="text-right">Total:</th>
                 <th>
                   @if($totalStock > 0)
-                  <span class="badge badge-success">{{ number_format($totalStock) }} {{ $firstItem->uname }}</span>
+                  <span class="badge badge-success">{{ number_format($totalStock, 2) }} {{ $firstItem->uname }}</span>
                   @elseif($totalStock < 0)
-                    <span class="badge badge-danger">{{ number_format($totalStock) }} {{ $firstItem->uname }}</span>
+                    <span class="badge badge-danger">{{ number_format($totalStock, 2) }} {{ $firstItem->uname }}</span>
                     @else
                     <span class="badge badge-secondary">0 {{ $firstItem->uname }}</span>
                     @endif

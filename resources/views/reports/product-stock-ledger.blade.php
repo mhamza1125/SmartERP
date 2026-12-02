@@ -96,20 +96,20 @@
                         </td>
                         <td class="text-right">
                           @if($row['stock_in'] > 0)
-                            <span class="badge badge-success">{{ $row['stock_in'] }}</span>
+                            <span class="badge badge-success">{{ number_format((float) ($row['stock_in']), 2) }}</span>
                           @else
                             -
                           @endif
                         </td>
                         <td class="text-right">
                           @if($row['stock_out'] > 0)
-                            <span class="badge badge-danger">{{ $row['stock_out'] }}</span>
+                            <span class="badge badge-danger">{{ number_format((float) ($row['stock_out']), 2) }}</span>
                           @else
                             -
                           @endif
                         </td>
                         <td class="text-right {{ $balanceClass }}">
-                          <strong>{{ $row['balance'] }}</strong>
+                          <strong>{{ number_format((float) ($row['balance']), 2) }}</strong>
                         </td>
                         <td class="text-right">
                           <small>{{ \Carbon\Carbon::parse($row['date'])->format('d-m-Y') }}</small>
@@ -120,11 +120,11 @@
                   <tfoot class="table-light">
                     <tr>
                       <th>TOTAL</th>
-                      <th class="text-right"><span class="badge badge-success">{{ $totalStockIn }}</span></th>
-                      <th class="text-right"><span class="badge badge-danger">{{ $totalStockOut }}</span></th>
+                      <th class="text-right"><span class="badge badge-success">{{ number_format((float) ($totalStockIn), 2) }}</span></th>
+                      <th class="text-right"><span class="badge badge-danger">{{ number_format((float) ($totalStockOut), 2) }}</span></th>
                       <th class="text-right">
                         <strong class="{{ $finalBalance >= 0 ? 'text-success' : 'text-danger' }}">
-                          {{ $finalBalance }}
+                          {{ number_format((float) ($finalBalance), 2) }}
                         </strong>
                       </th>
                       <th></th>
@@ -139,7 +139,7 @@
                   <div class="card bg-light">
                     <div class="card-body">
                       <h6 class="card-title">Total Stock In</h6>
-                      <h3 class="text-success">{{ $totalStockIn }}</h3>
+                      <h3 class="text-success">{{ number_format((float) ($totalStockIn), 2) }}</h3>
                     </div>
                   </div>
                 </div>
@@ -147,7 +147,7 @@
                   <div class="card bg-light">
                     <div class="card-body">
                       <h6 class="card-title">Total Stock Out</h6>
-                      <h3 class="text-danger">{{ $totalStockOut }}</h3>
+                      <h3 class="text-danger">{{ number_format((float) ($totalStockOut), 2) }}</h3>
                     </div>
                   </div>
                 </div>
@@ -156,13 +156,13 @@
                     <div class="card-body">
                       <h6 class="card-title">Final Balance</h6>
                       <h3 class="{{ $finalBalance >= 0 ? 'text-success' : 'text-danger' }}">
-                        {{ $finalBalance >= 0 ? '+' : '' }}{{ $finalBalance }}
+                        {{ $finalBalance >= 0 ? '+' : '' }}{{ number_format((float) ($finalBalance), 2) }}
                       </h3>
                       <small class="text-muted">
                         @if($finalBalance > 0)
-                          Surplus - {{ $finalBalance }} units available
+                          Surplus - {{ number_format((float) ($finalBalance), 2) }} units available
                         @elseif($finalBalance < 0)
-                          Shortage - {{ abs($finalBalance) }} units needed
+                          Shortage - {{ number_format((float) (abs($finalBalance)), 2) }} units needed
                         @else
                           Balanced - No surplus or shortage
                         @endif

@@ -35,8 +35,8 @@ class OrderRequest extends FormRequest
             // Purchase Items
             'product_type_id.*' => 'required',
             'product_stage_id.*' => 'required',
-            'quantity.*' => 'required|numeric|min:0.01',
-            'price.*' => 'required|numeric|min:0',
+            'quantity.*' => 'required|numeric|min:0.01|decimal:0,2',
+            'price.*' => 'required|numeric|min:0|decimal:0,2',
         ];
     }
 }

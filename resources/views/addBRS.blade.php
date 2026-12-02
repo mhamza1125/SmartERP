@@ -38,7 +38,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Amount</label>
-                    <input type="number" min="0" class="form-control" name="debit" required value="{{ old('debit') }}">
+                    <input type="number" step="0.01" min="0" class="form-control" name="debit" required value="{{ old('debit') }}">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Amount</div>
                   </div>

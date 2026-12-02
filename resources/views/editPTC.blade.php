@@ -59,7 +59,7 @@
                 <div class="col-md-4">
                   <div class="form-group">
                     <label>Product Quantity</label>
-                    <input type="number" min="1" class="form-control" name="product_quantity" required value="{{ $ptc->product_quantity ?? 1 }}">
+                    <input type="number" step="0.01" min="1" class="form-control" name="product_quantity" required value="{{ $ptc->product_quantity ?? 1 }}">
                   </div>
                 </div>
               </div>
@@ -161,7 +161,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="quantityStage" id="quantityStage" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="quantityStage" id="quantityStage" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -196,7 +196,7 @@
                             <td>{{ $product ? $product->name . ' - ' . $product->size_name : 'N/A' }}<input type="hidden" name="product_type_id[]" value="{{ $item->product_type_id }}"><input type="hidden" name="material_id[]" value="0"></td>
                             <td>{{ $item->stage ?? 'N/A' }}<input type="hidden" name="stage_id[]" value="{{ $item->stage_id }}"></td>
                           @endif
-                          <td>{{ $item->quantity }}<input type="hidden" name="quantity[]" value="{{ $item->quantity }}"><input type="hidden" name="component_id[]" value="{{ $item->component_product_type_id }}"></td>
+                          <td>{{ number_format((float) ($item->quantity ?? 0), 2) }}<input type="hidden" name="quantity[]" value="{{ $item->quantity }}"><input type="hidden" name="component_id[]" value="{{ $item->component_product_type_id }}"></td>
                           <td><button type="button" class="{{ $item->material_id > 0 ? 'deleteRow' : 'deletepRow' }} btn btn-danger btn-sm">X</button></td>
                         </tr>
                       @endforeach

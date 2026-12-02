@@ -27,7 +27,7 @@ class DeliveryRequest extends FormRequest
             // Quantity per batch per product/stage: batch_qty["{product_type_id}_{stage_id}"][batch_id]; empty = auto
             'batch_qty' => 'nullable|array',
             'batch_qty.*' => 'nullable|array',
-            'batch_qty.*.*' => 'nullable|numeric|min:0',
+            'batch_qty.*.*' => 'nullable|numeric|min:0|decimal:0,2',
             'stock_date' => 'required', // Delivery Date
             'order_id' => 'required_without:order_ids', // Required for single order delivery
             'order_ids' => 'required_without:order_id|string', // Required for multi-order delivery (comma-separated)
@@ -47,23 +47,23 @@ class DeliveryRequest extends FormRequest
             'delivery_method' => 'required',
             'delivery_status' => 'required|in:1,2,3,4',
             'fi_no' => 'nullable|string|max:255',
-            'freight_charges' => 'nullable|numeric|min:0',
+            'freight_charges' => 'nullable|numeric|min:0|decimal:0,2',
             'delivery_no' => 'nullable|string|max:255|unique:deliveries,delivery_no', // empty = SLE-D number (D7: unique)
             'delivery_date' => 'nullable|date',
             // Tranaction Table
             'payee_id.*' => '',
             'bank_id.*' => '',
-            'debit.*' => '',
+            'debit.*' => 'nullable|numeric|min:0|decimal:0,2',
             'remarks.*' => '',
             // Stock Items Table
             'product_type_id.*' => 'required',
             'material_id.*' => 'required',
-            'quantity.*' => 'required|numeric|min:0',
+            'quantity.*' => 'required|numeric|min:0|decimal:0,2',
             'stage_id.*' => 'required',
             // Delivery Boxes Table
             'vehicle_no.*' => '',
             'rowQty.*' => '',
-            'totalQty.*' => '',
+            'totalQty.*' => 'nullable|numeric|min:0|decimal:0,2',
         ];
     }
 }

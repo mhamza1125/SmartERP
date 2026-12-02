@@ -86,7 +86,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Payment Amount</label>
-                    <input type="number" min="0" class="form-control" name="credit" required value="{{ $transaction['credit'] ?? $transaction['debit'] }}">
+                    <input type="number" step="0.01" min="0" class="form-control" name="credit" required value="{{ $transaction['credit'] ?? $transaction['debit'] }}">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Amount</div>
                   </div>
@@ -166,7 +166,7 @@
         success: function(response) {
           if (response.balance !== undefined) {
             var balance = parseFloat(response.balance);
-            var balanceText = 'PKR ' + balance.toLocaleString();
+            var balanceText = 'PKR ' + balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             if (balance > 0) {
               balanceText += ' (We owe employee)';
               $('#outstanding_balance').removeClass('text-danger').addClass('text-success');

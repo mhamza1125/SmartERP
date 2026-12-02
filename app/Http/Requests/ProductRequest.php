@@ -31,7 +31,8 @@ class ProductRequest extends FormRequest
             'product_status' => 'required',
             'opening_stock_size_id.*' => 'nullable|exists:heads,head_id',
             'opening_stock_stage_id.*' => 'nullable|exists:heads,head_id',
-            'opening_stock_quantity.*' => 'nullable|numeric|min:0',
+            'opening_stock_quantity.*' => 'nullable|numeric|min:0|decimal:0,2',
+            'component_quantity.*' => 'nullable|numeric|min:0|decimal:0,2',
             'description' => '',
             // Checked before anything is saved (the controller stores files after the product).
             'image' => 'nullable|array',

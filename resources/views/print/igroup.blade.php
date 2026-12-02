@@ -57,7 +57,7 @@
                 <td>{{ $loop->iteration }}</td>
                 <td>{{ $item->article_no ?? 'N/A' }} - Size {{ $item->sname ?? 'N/A' }}</td>
                 <td>{{ ($item->name) ? $item->material_no . " - " . $item->name : ($item->stage ?? 'N/A') }}</td>
-                <td class="text-right">{{ number_format($item->quantity ?? 0) }}</td>
+                <td class="text-right">{{ number_format($item->quantity ?? 0, 2) }}</td>
                 <td>{{ ($item->uname) ? $item->uname : ($item->puname ?? 'N/A') }}</td>
             </tr>
             @endforeach

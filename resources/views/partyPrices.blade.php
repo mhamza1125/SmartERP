@@ -18,7 +18,7 @@
   $partyLabel = $isVendor ? 'Vendor' : 'Customer';
   $policyModel = $isVendor ? App\Models\Purchase::class : App\Models\Order::class;
   $canSet = auth()->user()->can('create', $policyModel) || auth()->user()->can('edit', $policyModel);
-  $money = fn ($v) => $v === null ? '-' : rtrim(rtrim(number_format((float) $v, 3), '0'), '.');
+  $money = fn ($v) => $v === null ? '-' : number_format((float) $v, 2);
   $formId = 'partyPriceForm-'.$partyType;
   $canOpenDoc = auth()->user()->can('show', $isVendor ? App\Models\Purchase::class : App\Models\Order::class);
   $docLink = function ($row) use ($isVendor, $canOpenDoc) {
@@ -107,7 +107,7 @@
         <div class="col-md-2">
           <div class="form-group">
             <label>Price</label>
-            <input type="number" step="0.001" min="0.001" class="form-control js-ip-price" name="price" required placeholder="0">
+            <input type="number" step="0.01" min="0.01" class="form-control js-ip-price" name="price" required placeholder="0">
             <small class="form-text text-muted js-ip-current"></small>
           </div>
         </div>
@@ -278,14 +278,14 @@
       e.preventDefault();
       var newPrice = $form.find('.js-ip-price').val();
       var unit = p.currency ? ' ' + p.currency : '';
-      if (Math.abs(parseFloat(newPrice) - p.raw) < 0.0005) {
+      if (Math.abs(erpNumber(newPrice) - p.raw) < 0.005) {
         swal({ title: 'Price unchanged', text: p.label + ' already has the price ' + p.price + unit + ' (since ' + p.date + ').', icon: 'info', buttons: 'OK' });
         return false;
       }
       var box = document.createElement('div');
       box.innerHTML = '<div class="text-left">A price already exists for:<br><b>' + $('<div>').text(p.label).html() + '</b>'
         + '<table class="table table-sm mt-2 mb-0"><tr><td>Last price</td><td class="text-right"><b>' + p.price + unit + '</b> <small class="text-muted">since ' + p.date + '</small></td></tr>'
-        + '<tr><td>New price</td><td class="text-right"><b>' + $('<div>').text(newPrice).html() + unit + '</b></td></tr></table>'
+        + '<tr><td>New price</td><td class="text-right"><b>' + erpMoney(newPrice) + unit + '</b></td></tr></table>'
         + '<small class="text-muted">The last price is kept in the price history.</small></div>';
       swal({ title: 'Update the existing price?', content: box, icon: 'warning', buttons: ['Cancel', 'Yes, update price'] })
         .then(function (ok) {

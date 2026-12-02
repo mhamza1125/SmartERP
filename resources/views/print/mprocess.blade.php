@@ -95,8 +95,8 @@
                 <td>{{ $loop->iteration }}</td>
                 <td>{{ $item->pmaterial_no ?? 'N/A' }} - {{ $item->pname ?? 'N/A' }}</td>
                 <td>{{ $item->material_no ?? 'N/A' }} - {{ $item->name ?? 'N/A' }}</td>
-                <td class="text-right">{{ number_format($item->before_qty ?? 0) }} {{ $item->phname ?? '' }}</td>
-                <td class="text-right">{{ number_format($item->quantity ?? 0) }} {{ $item->hname ?? '' }}</td>
+                <td class="text-right">{{ number_format($item->before_qty ?? 0, 2) }} {{ $item->phname ?? '' }}</td>
+                <td class="text-right">{{ number_format($item->quantity ?? 0, 2) }} {{ $item->hname ?? '' }}</td>
                 <td class="text-right">{{ number_format($item->price ?? 0, 2) }}</td>
                 <td class="text-right">{{ number_format($amount, 2) }}</td>
             </tr>
@@ -146,10 +146,10 @@
                 <td>{{ $loop->iteration }}</td>
                 <td>{{ $item->material_no ?? '' }} - {{ $item->name ?? '' }}</td>
                 <td>{{ $item->hname }}</td>
-                <td class="text-right">{{ $item->quantity }}</td>
-                <td class="text-right">{{ $item->rqty }}</td>
-                <td class="text-right">{{ $item->rqty2 ?? '0' }}</td>
-                <td class="text-right">{{ $item->quantity - $item->rqty + $item->rqty2 }}</td>
+                <td class="text-right">{{ number_format((float) ($item->quantity ?? 0), 2) }}</td>
+                <td class="text-right">{{ number_format((float) ($item->rqty ?? 0), 2) }}</td>
+                <td class="text-right">{{ number_format((float) ($item->rqty2 ?? 0), 2) }}</td>
+                <td class="text-right">{{ number_format($item->quantity - $item->rqty + $item->rqty2, 2) }}</td>
             </tr>
             @endforeach
         </tbody>

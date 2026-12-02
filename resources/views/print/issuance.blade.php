@@ -98,7 +98,7 @@
                 <td>{{ $loop->iteration }}</td>
                 <td>{{ $item->article_no ?? 'N/A' }} - Size {{ $item->sname ?? '' }}</td>
                 <td>{{ ($item->name) ? $item->name : $item->stage }}</td>
-                <td class="text-right">{{ $item->quantity }} {{ ($item->uname) ? $item->uname : $item->puname }}</td>
+                <td class="text-right">{{ number_format((float) ($item->quantity ?? 0), 2) }} {{ ($item->uname) ? $item->uname : $item->puname }}</td>
                 <td class="text-right">{{ $item->pqty != 0 ? bcdiv($item->quantity, $item->pqty, 1) : $item->quantity }} {{ $item->puname }}</td>
             </tr>
             @endif
@@ -147,7 +147,7 @@
                             N/A
                         @endif
                     </td>
-                    <td class="text-right">{{ $item->quantity }} {{ ($item->uname) ? $item->uname : $item->puname }}</td>
+                    <td class="text-right">{{ number_format((float) ($item->quantity ?? 0), 2) }} {{ ($item->uname) ? $item->uname : $item->puname }}</td>
                 </tr>
                 @endif
                 @endforeach

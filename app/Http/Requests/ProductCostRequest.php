@@ -26,7 +26,7 @@ class ProductCostRequest extends FormRequest
             'table_id.*' => 'required',
             'table_name.*' => 'required',
             'head_id.*' => 'required',
-            'amount.*' => 'required',
+            'amount.*' => 'required|numeric|min:0|decimal:0,2',
         ];
     }
 }

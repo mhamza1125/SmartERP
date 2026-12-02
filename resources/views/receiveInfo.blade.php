@@ -81,7 +81,7 @@
                             <td>{{ $item->name ?? '' }}</td>
                           @endif
                           <td class="text-center">{{$item->hname}}</td>
-                          <td class="text-center">{{$item->quantity}}</td>
+                          <td class="text-center">{{ number_format((float) ($item->quantity ?? 0), 2) }}</td>
                         </tr>
                         @endif
                       @endforeach

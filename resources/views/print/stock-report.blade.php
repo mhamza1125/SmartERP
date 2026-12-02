@@ -31,7 +31,7 @@
                     <td>{{ $item->material_no }}</td>
                     <td>{{ $item->name }}</td>
                     <td>{{ $item->mtname }}</td>
-                    <td style="text-align: right;">{{ number_format($item->total_received + $item->stockIn - $item->stockOut - $item->total_returned) }}</td>
+                    <td style="text-align: right;">{{ number_format($item->total_received + $item->stockIn - $item->stockOut - $item->total_returned, 2) }}</td>
                     <td>{{ $item->uname }}</td>
                 </tr>
                 @endunless
@@ -66,7 +66,7 @@
                     <td>{{ $item->name }}</td>
                     <td>{{ $item->sname }}</td>
                     <td>{{ $item->stname }}</td>
-                    <td style="text-align: right;">{{ number_format($item->stockIn - $item->stockOut) }}</td>
+                    <td style="text-align: right;">{{ number_format($item->stockIn - $item->stockOut, 2) }}</td>
                     <td>{{ $item->uname }}</td>
                 </tr>
                 @endif
@@ -97,7 +97,7 @@
                     <td>{{ $machineIndex++ }}</td>
                     <td>{{ $item->material_no }}</td>
                     <td>{{ $item->name }}</td>
-                    <td style="text-align: right;">{{ number_format($item->total_received + $item->stockIn - $item->stockOut - $item->total_returned) }}</td>
+                    <td style="text-align: right;">{{ number_format($item->total_received + $item->stockIn - $item->stockOut - $item->total_returned, 2) }}</td>
                     <td>{{ $item->uname }}</td>
                 </tr>
                 @endunless

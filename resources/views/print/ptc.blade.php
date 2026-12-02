@@ -115,10 +115,10 @@
                         @foreach(array_filter(explode(', ', (string) $stageRow->refs)) as $ref)<span>{{ $ref }}</span>@endforeach
                     </td>
                     <td class="text-center">{{ $stageRow->started ? formatDate($stageRow->started) : '' }}</td>
-                    <td class="num">{{ $stageRow->issued !== null ? $stageRow->issued + 0 : '' }}</td>
+                    <td class="num">{{ $stageRow->issued !== null ? number_format((float) $stageRow->issued, 2) : '' }}</td>
                     <td></td>
-                    <td class="num">{{ $stageRow->rejected !== null ? $stageRow->rejected + 0 : '' }}</td>
-                    <td class="num">{{ $stageRow->passed !== null ? $stageRow->passed + 0 : '' }}</td>
+                    <td class="num">{{ $stageRow->rejected !== null ? number_format((float) $stageRow->rejected, 2) : '' }}</td>
+                    <td class="num">{{ $stageRow->passed !== null ? number_format((float) $stageRow->passed, 2) : '' }}</td>
                     <td class="text-center">{{ $stageRow->completed ? formatDate($stageRow->completed) : '' }}</td>
                     <td></td>
                     <td>{{ $stageRow->workers }}</td>
@@ -254,7 +254,7 @@
                         &rarr;
                         {{ collect($move['to'])->pluck('label')->unique()->implode(', ') ?: 'N/A' }}
                     </td>
-                    <td class="text-center">{{ $avgQty }}</td>
+                    <td class="text-center">{{ number_format((float) ($avgQty), 2) }}</td>
                     <td class="text-center">{{ $movement->stock_date ? \Carbon\Carbon::parse($movement->stock_date)->format('d-m-Y') : 'N/A' }}</td>
                     <td>{{ $movement->employee_name ?? $movement->vendor_name ?? '-' }}</td>
                 </tr>

@@ -85,8 +85,8 @@
                       <td>{{\Carbon\Carbon::parse($item->transaction_date)->format('d-m-Y')}}</td>
                       <td>{{$item->customer_no}} - {{$item->fname}} {{$item->lname}}</td>
                       <td>{{$item->order_no}}</td>
-                      <td>{{number_format($item->debit ? $item->debit : $item->credit)}}</td>
-                      <td>{{$item->fb_charges ? number_format($item->fb_charges) : 'N/A'}}</td>
+                      <td>{{number_format($item->debit ? $item->debit : $item->credit, 2)}}</td>
+                      <td>{{$item->fb_charges ? number_format($item->fb_charges, 2) : 'N/A'}}</td>
                       <td>{{ $details[$item->transaction_id]->summary ?? '' }}</td>
                       <td>
                         @if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('transaction.showOPayment', $item->transaction_id) }}" class="btn btn-info btn-sm">View</a>@endif

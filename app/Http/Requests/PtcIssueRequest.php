@@ -26,7 +26,9 @@ class PtcIssueRequest extends FormRequest
             // Quantity per batch per product/stage: batch_qty["{product_type_id}_{stage_id}"][batch_id]; empty = auto
             'batch_qty' => 'nullable|array',
             'batch_qty.*' => 'nullable|array',
-            'batch_qty.*.*' => 'nullable|numeric|min:0',
+            'batch_qty.*.*' => 'nullable|numeric|min:0|decimal:0,2',
+            'quantity' => 'nullable|array',
+            'quantity.*' => 'nullable|numeric|min:0|decimal:0,2',
             'stock_date' => 'required|date',
             'issue_for' => 'required|integer|min:1',
             'employee_id' => 'required|integer|min:1',

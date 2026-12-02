@@ -26,7 +26,7 @@ class StockRequest extends FormRequest
             // Quantity per batch per product/stage: batch_qty["{product_type_id}_{stage_id}"][batch_id]; empty = auto
             'batch_qty' => 'nullable|array',
             'batch_qty.*' => 'nullable|array',
-            'batch_qty.*.*' => 'nullable|numeric|min:0',
+            'batch_qty.*.*' => 'nullable|numeric|min:0|decimal:0,2',
             // Server decides stock_type / stock_status / table_name (StockRepository::issuanceHeader);
             // the posted values are only checked against the allowed lists.
             'issue_id' => 'nullable|integer',
@@ -43,7 +43,7 @@ class StockRequest extends FormRequest
             // Stock Items
             'product_type_id.*' => 'required',
             'material_id.*' => 'required',
-            'quantity.*' => 'required',
+            'quantity.*' => 'required|numeric|min:0|decimal:0,2',
             'igroup_id.*' => '',
             'stage_id.*' => '',
             'work_logs.*' => '',

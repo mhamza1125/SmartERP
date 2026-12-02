@@ -575,7 +575,7 @@ class OrderController extends Controller
             $product = $products[$key] ?? null;
             $stage = $stages[$key] ?? null;
             $quantity = $quantities[$key] ?? null;
-            $total = $price * $quantity;
+            $total = round((float) $price * (float) $quantity, 2);
             $orderItem = [
                 'order_id' => $getId,
                 'product_type_id' => $product,

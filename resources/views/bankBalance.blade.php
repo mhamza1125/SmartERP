@@ -32,7 +32,7 @@
                       <td>{{$item->account_title}}</td>
                       <td>{{$item->account}}</td>
                       <td>{{$item->hname}}</td>
-                      <td>{{number_format($item->tdebit - $item->tcredit)}}</td>
+                      <td>{{number_format($item->tdebit - $item->tcredit, 2)}}</td>
                       <td>@if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('transaction.showBBalance', $item->bank_id) }}" class="btn btn-success btn-sm">Ledger</a>@endif</td>
                     </tr>
                     @endforeach

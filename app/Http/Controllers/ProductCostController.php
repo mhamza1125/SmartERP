@@ -139,6 +139,7 @@ class ProductCostController extends Controller
         if (! $request->has('amount')) {
             return redirect()->back()->with(['fails' => 'Fill the form properly'])->withInput();
         }
+        $request->validate(['amount.*' => 'required|numeric|min:0|decimal:0,2']);
         $this->productCostRepository->update($id, $request->input());
 
         return redirect()->route('productCost.show', $id)->with('success', 'Record Updated Successfully');

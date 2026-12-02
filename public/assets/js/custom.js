@@ -4,6 +4,32 @@
 
 "use strict";
 
+// Numbers in forms: up to 2 decimal places (2026-12-02). erpNumber reads "1,234.5" as 1234.5 and,
+// like parseInt / parseFloat, gives NaN for an empty value; erpRound2 rounds to 2 places;
+// erpMore compares at 2 places so 0.1 + 0.2 is not "more than" 0.3.
+function erpNumber(value) {
+    return parseFloat(String(value === undefined || value === null ? '' : value).replace(/,/g, ''));
+}
+function erpRound2(value) {
+    return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+}
+function erpMore(a, b) {
+    return Math.round(Number(a) * 100) > Math.round(Number(b) * 100);
+}
+// Money / quantity text as the server shows it: 10,000.00
+function erpMoney(value) {
+    return erpRound2(erpNumber(value) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+// Every 2-decimal box (step="0.01") keeps at most 2 decimals while typing or pasting, so a value
+// the server would refuse can never reach a table row or the form (forms copy these boxes into
+// hidden fields, which the browser does not check).
+$(document).on('input', 'input[type="number"][step="0.01"]', function () {
+    var match = /^(-?\d*)[.,](\d{3,})$/.exec(this.value);
+    if (match) {
+        this.value = match[1] + '.' + match[2].slice(0, 2);
+    }
+});
+
 // Start - Toaster Message
 $(document).ready(function () {
     var successMessage = $('#successMessage').val();
@@ -330,10 +356,10 @@ $(document).ready(function () {
                 var rowMaterialId = $(this).find('input[name="amaterial_id[]"]').val();
                 var rowMaterialId2 = $(this).find('input[name="bmaterial_id[]"]').val();
                 if (rowMaterialId === materialId) {
-                    totalQuantityInTable += parseInt($(this).find('input[name="aquantity[]"]').val());
+                    totalQuantityInTable += erpNumber($(this).find('input[name="aquantity[]"]').val());
                 }
                 if (rowMaterialId2 === materialId) {
-                    totalQuantityInTable2 += parseInt($(this).find('input[name="bquantity[]"]').val());
+                    totalQuantityInTable2 += erpNumber($(this).find('input[name="bquantity[]"]').val());
                 }
             });
 
@@ -342,7 +368,7 @@ $(document).ready(function () {
             if (stockItem) {
                 var availableStock = stockItem.total_received + stockItem.stockIn - stockItem.total_returned - stockItem.stockOut - totalQuantityInTable;
                 $('#available_stock').val(parseFloat(availableStock.toFixed(4)));
-                // $('#available_stock').val(availableStock);
+                // $('#available_stock').val(erpRound2(availableStock));
             } else {
                 // If no stock item found, set available stock to 0
                 $('#available_stock').val(0);
@@ -386,7 +412,7 @@ $(document).ready(function () {
             var price = $('input[name="price"]').val();
             // var availableStock = parseInt($('#available_stock').val());
             var availableStock = parseFloat($('#available_stock').val()).toFixed(4);
-            var total = bquantity * price;
+            var total = erpRound2(erpNumber(bquantity) * erpNumber(price));
 
             var existingMaterial = false;
             $('#items-table tbody tr').each(function (index, row) {
@@ -399,7 +425,7 @@ $(document).ready(function () {
             });
 
             // if (aquantity > availableStock) {
-            if (parseFloat(aquantity) > parseFloat(availableStock)) {
+            if (erpMore(parseFloat(aquantity), parseFloat(availableStock))) {
                 console.log(aquantity);
                 console.log(availableStock);
 
@@ -416,10 +442,10 @@ $(document).ready(function () {
                     '<td>' + tableRowCount + '</td>' +
                     '<td>' + amaterialName + '<input type="hidden" name="amaterial_name[]" value="' + amaterialName + '"><input type="hidden" name="amaterial_id[]" value="' + amaterialId + '"></td>' +
                     '<td>' + bmaterialName + '<input type="hidden" name="bmaterial_name[]" value="' + bmaterialName + '"><input type="hidden" name="bmaterial_id[]" value="' + bmaterialId + '"></td>' +
-                    '<td>' + aquantity + ' ' + amaterialUnit + '<input type="hidden" name="aquantity[]" value="' + aquantity + '"></td>' +
-                    '<td>' + bquantity + ' ' + bmaterialUnit + '<input type="hidden" name="bquantity[]" value="' + bquantity + '"></td>' +
-                    '<td>' + price + '<input type="hidden" name="price[]" value="' + price + '"></td>' +
-                    '<td>' + total + '<input type="hidden" name="total[]" value="' + total + '"></td>' +
+                    '<td>' + erpMoney(aquantity) + ' ' + amaterialUnit + '<input type="hidden" name="aquantity[]" value="' + aquantity + '"></td>' +
+                    '<td>' + erpMoney(bquantity) + ' ' + bmaterialUnit + '<input type="hidden" name="bquantity[]" value="' + bquantity + '"></td>' +
+                    '<td>' + erpMoney(price) + '<input type="hidden" name="price[]" value="' + price + '"></td>' +
+                    '<td>' + erpMoney(total) + '<input type="hidden" name="total[]" value="' + total + '"></td>' +
                     '<td><button class="deleteRowBtn btn btn-danger">X</button></td>' +
                     '</tr>';
 
@@ -446,7 +472,7 @@ $(document).ready(function () {
         $(document).on('click', '.deleteRowBtn', function () {
             var row = $(this).closest('tr');
             var amaterialId = row.find('input[name="amaterial_id[]"]').val();
-            var aquantity = parseInt(row.find('input[name="aquantity[]"]').val());
+            var aquantity = erpNumber(row.find('input[name="aquantity[]"]').val());
             row.remove();
             updateSrNumbers();
             updateGrandTotal();
@@ -470,7 +496,7 @@ $(document).ready(function () {
                     grandTotal += total;
                 }
             });
-            $('#grandTotal').text('Amount: ' + grandTotal.toFixed(2));
+            $('#grandTotal').text('Amount: ' + erpMoney(grandTotal));
         }
 
         $('#submitBtn').on('click', function () {
@@ -652,7 +678,7 @@ $(document).ready(function () {
             var materialName = parts[0].trim();
             var quantity = $('input[name="quantity"]').val();
             var price = $('input[name="price"]').val();
-            var total = quantity * price;
+            var total = erpRound2(erpNumber(quantity) * erpNumber(price));
 
             var existingMaterial = false;
             $('#items-table tbody tr').each(function (index, row) {
@@ -671,9 +697,9 @@ $(document).ready(function () {
                 var newRow = '<tr>' +
                     '<td>' + tableRowCount + '</td>' +
                     '<td>' + materialName + '<input type="hidden" name="material_name[]" value="' + materialName + '"><input type="hidden" name="material_id[]" value="' + materialId + '"></td>' +
-                    '<td>' + quantity + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
-                    '<td>' + price + '<input type="hidden" name="price[]" value="' + price + '"></td>' +
-                    '<td>' + total + '<input type="hidden" name="total[]" value="' + total + '"><input type="hidden" name="product_type_id[]" value="0"><input type="hidden" name="product_stage_id[]" value="0"></td>' +
+                    '<td>' + erpMoney(quantity) + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
+                    '<td>' + erpMoney(price) + '<input type="hidden" name="price[]" value="' + price + '"></td>' +
+                    '<td>' + erpMoney(total) + '<input type="hidden" name="total[]" value="' + total + '"><input type="hidden" name="product_type_id[]" value="0"><input type="hidden" name="product_stage_id[]" value="0"></td>' +
                     '<td><button class="deleteRowBtn btn btn-danger">X</button></td>' +
                     '</tr>';
 
@@ -714,7 +740,7 @@ $(document).ready(function () {
                     grandTotal += total;
                 }
             });
-            $('#grandTotal').text('Amount: ' + grandTotal.toFixed(2));
+            $('#grandTotal').text('Amount: ' + erpMoney(grandTotal));
         }
 
         $('#submitBtn').on('click', function () {
@@ -795,7 +821,7 @@ $(document).ready(function () {
             var stageName = $('select[name="stage_id"] option:selected').text();
             var quantity = $('input[name="quantity"]').val();
             var price = $('input[name="price"]').val();
-            var total = quantity * price;
+            var total = erpRound2(erpNumber(quantity) * erpNumber(price));
             var existingProduct = false;
 
             $('#items-table tbody tr').each(function (index, row) {
@@ -816,9 +842,9 @@ $(document).ready(function () {
                     '<td>' + tableRowCount + '</td>' +
                     '<td>' + productName + '<input type="hidden" name="name[]" value="' + productName + '"><input type="hidden" name="product_type_id[]" value="' + productId + '"></td>' +
                     '<td>' + stageName + '<input type="hidden" name="sname[]" value="' + stageName + '"><input type="hidden" name="product_stage_id[]" value="' + stageId + '"></td>' +
-                    '<td>' + quantity + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
-                    '<td>' + price + '<input type="hidden" name="price[]" value="' + price + '"></td>' +
-                    '<td>' + total + '<input type="hidden" name="total[]" value="' + total + '"></td>' +
+                    '<td>' + erpMoney(quantity) + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
+                    '<td>' + erpMoney(price) + '<input type="hidden" name="price[]" value="' + price + '"></td>' +
+                    '<td>' + erpMoney(total) + '<input type="hidden" name="total[]" value="' + total + '"></td>' +
                     '<td><button class="deleteRowBtn btn btn-danger">X</button></td>' +
                     '</tr>';
 
@@ -863,7 +889,7 @@ $(document).ready(function () {
                     grandTotal += total;
                 }
             });
-            $('#grandTotal').text('Amount: ' + grandTotal.toFixed(2));
+            $('#grandTotal').text('Amount: ' + erpMoney(grandTotal));
         }
 
         $('#submitBtn').on('click', function () {
@@ -953,7 +979,7 @@ $(document).ready(function () {
             var stageName = $('select[name="stage_id"] option:selected').text();
             var quantity = $('input[name="quantity"]').val();
             var price = $('input[name="price"]').val();
-            var total = quantity * price;
+            var total = erpRound2(erpNumber(quantity) * erpNumber(price));
             var existingProduct = false;
 
             $('#items-table tbody tr').each(function (index, row) {
@@ -974,9 +1000,9 @@ $(document).ready(function () {
                     '<td>' + tableRowCount + '</td>' +
                     '<td>' + productName + '<input type="hidden" name="name[]" value="' + productName + '"><input type="hidden" name="product_type_id[]" value="' + productId + '"></td>' +
                     '<td>' + stageName + '<input type="hidden" name="sname[]" value="' + stageName + '"><input type="hidden" name="product_stage_id[]" value="' + stageId + '"></td>' +
-                    '<td>' + quantity + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
-                    '<td>' + price + '<input type="hidden" name="price[]" value="' + price + '"></td>' +
-                    '<td>' + total + '<input type="hidden" name="total[]" value="' + total + '"><input type="hidden" name="material_id[]" value="0"></td>' +
+                    '<td>' + erpMoney(quantity) + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
+                    '<td>' + erpMoney(price) + '<input type="hidden" name="price[]" value="' + price + '"></td>' +
+                    '<td>' + erpMoney(total) + '<input type="hidden" name="total[]" value="' + total + '"><input type="hidden" name="material_id[]" value="0"></td>' +
                     '<td><button class="deleteRowBtn btn btn-danger">X</button></td>' +
                     '</tr>';
 
@@ -1021,7 +1047,7 @@ $(document).ready(function () {
                     grandTotal += total;
                 }
             });
-            $('#grandTotal').text('Amount: ' + grandTotal.toFixed(2));
+            $('#grandTotal').text('Amount: ' + erpMoney(grandTotal));
         }
 
         $('#submitBtn').on('click', function () {
@@ -1115,7 +1141,7 @@ $(document).ready(function () {
                 var newRow = '<tr>' +
                     '<td>' + tableRowCount + '</td>' +
                     '<td>' + materialName + '<input type="hidden" name="material_name[]" value="' + materialName + '"><input type="hidden" name="material_id[]" value="' + materialId + '"></td>' +
-                    '<td>' + quantity + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
+                    '<td>' + erpMoney(quantity) + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
                     '<td><button class="deleteRowBtn btn btn-danger">X</button></td>' +
                     '</tr>';
 
@@ -1176,9 +1202,9 @@ $(document).ready(function () {
         document.addEventListener('input', function (event) {
             if (event.target.classList.contains('receive-qty')) {
                 var row = event.target.closest('tr');
-                var received = parseInt(row.querySelector('.received').innerText, 10) || 0;
-                var total = parseInt(row.querySelector('.total').innerText, 10) || 0;
-                var enteredQuantity = parseInt(event.target.value, 10) || 0;
+                var received = erpNumber(row.querySelector('.received').innerText) || 0;
+                var total = erpNumber(row.querySelector('.total').innerText) || 0;
+                var enteredQuantity = erpNumber(event.target.value) || 0;
 
                 // Calculate remaining quantity
                 var remaining = total - received - enteredQuantity;
@@ -1188,7 +1214,7 @@ $(document).ready(function () {
                 event.target.setAttribute('max', maxQuantity);
 
                 // Prevent over-receiving
-                if (enteredQuantity > maxQuantity) {
+                if (erpMore(enteredQuantity, maxQuantity)) {
                     event.target.value = maxQuantity;
                     enteredQuantity = maxQuantity;
                     remaining = 0;
@@ -1234,13 +1260,13 @@ $(document).ready(function () {
         returnQuantityInputs.forEach(function (input) {
             var row = input.closest('tr');
             var receiveQuantityCell = row.querySelector('td.js-receive-qty'); // Returned / Receive Qty cell
-            var receiveQuantity = parseInt(receiveQuantityCell.textContent.split('/')[1].trim());
-            var returnedQuantity = parseInt(receiveQuantityCell.textContent.split('/')[0].trim()) || 0;
+            var receiveQuantity = erpNumber(receiveQuantityCell.textContent.split('/')[1].trim());
+            var returnedQuantity = erpNumber(receiveQuantityCell.textContent.split('/')[0].trim()) || 0;
             var availableToReturn = receiveQuantity - returnedQuantity;
 
             input.addEventListener('input', function () {
-                var inputValue = parseInt(this.value.trim()) || 0;
-                if (inputValue > availableToReturn) {
+                var inputValue = erpNumber(this.value.trim()) || 0;
+                if (erpMore(inputValue, availableToReturn)) {
                     this.value = availableToReturn;
                 }
             });
@@ -1252,11 +1278,11 @@ $(document).ready(function () {
         ereturnQuantityInputs.forEach(function (input) {
             var row = input.closest('tr');
             var receiveQuantityCell = row.querySelector('td.js-receive-qty'); // Returned / Receive Qty cell
-            var availableToReturn = parseInt(receiveQuantityCell.textContent);
+            var availableToReturn = erpNumber(receiveQuantityCell.textContent);
 
             input.addEventListener('input', function () {
-                var inputValue = parseInt(this.value.trim()) || 0;
-                if (inputValue > availableToReturn) {
+                var inputValue = erpNumber(this.value.trim()) || 0;
+                if (erpMore(inputValue, availableToReturn)) {
                     this.value = availableToReturn;
                 }
             });
@@ -1296,8 +1322,8 @@ $(document).ready(function () {
         }
 
         function calculateDifference() {
-            var tQty = parseFloat($('#tQty').text()) || 0;
-            var totalBqty2 = parseInt($('#totalBqty2').text()) || 0;
+            var tQty = erpNumber($('#tQty').text()) || 0;
+            var totalBqty2 = erpNumber($('#totalBqty2').text()) || 0;
             var difference = tQty - totalBqty2;
             $('#remBqty').text(difference.toFixed(2));
         }
@@ -1349,7 +1375,7 @@ $(document).ready(function () {
             });
 
             // Calculate total quantity
-            var totalQty = rowQuantities.reduce((a, b) => parseInt(a) + parseInt(b), 0);
+            var totalQty = rowQuantities.reduce((a, b) => erpNumber(a) + erpNumber(b), 0);
 
             // Join row quantities with '|' as the joiner
             var joinedRowQuantities = rowQuantities.join('|');
@@ -1365,7 +1391,7 @@ $(document).ready(function () {
             }
 
             // Add total quantity
-            newRow += '<td>' + totalQty + '<input type="hidden" name="totalQty[]" value="' + totalQty + '"></td>' +
+            newRow += '<td>' + erpMoney(totalQty) + '<input type="hidden" name="totalQty[]" value="' + totalQty + '"></td>' +
                 '<td><button class="deleteRowBtn btn btn-danger">X</button></td>' +
                 '</tr>';
 
@@ -1394,9 +1420,9 @@ $(document).ready(function () {
         function updateGrandTotal() {
             var grandTotal = 0;
             $('#vehicles-table tbody tr').each(function (index, row) {
-                grandTotal += parseInt($(row).find('td:last').prev().text());
+                grandTotal += erpNumber($(row).find('td:last').prev().text());
             });
-            $('#tQty').text(grandTotal);
+            $('#tQty').text(erpMoney(grandTotal));
         }
 
         // End - Factory to Container Delivery
@@ -1442,7 +1468,7 @@ $(document).ready(function () {
                 var newRow = '<tr>' +
                     '<td>' + tableRowCount + '</td>' +
                     '<td>' + materialName + '<input type="hidden" name="material_name[]" value="' + materialName + '"><input type="hidden" name="material_id[]" value="' + materialId + '"><input type="hidden" name="product_type_id[]" value="0"><input type="hidden" name="stage_id[]" value="0"><input type="hidden" name="line_order_id[]" value=""></td>' +
-                    '<td>' + quantity + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
+                    '<td>' + erpMoney(quantity) + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
                     '<td><button class="deleteRowBtn btn btn-danger">X</button></td>' +
                     '</tr>';
                 $('#items-table tbody').append(newRow);
@@ -1567,9 +1593,9 @@ $(document).ready(function () {
 
         // Automatically set quantity to max if typed value is greater
         $('#vehicleQty').on('input', function () {
-            var max = parseInt($(this).attr('max'), 10);
-            var currentVal = parseInt($(this).val(), 10);
-            if (currentVal > max) {
+            var max = erpNumber($(this).attr('max'));
+            var currentVal = erpNumber($(this).val());
+            if (erpMore(currentVal, max)) {
                 $(this).val(max);
             }
         });
@@ -1577,7 +1603,7 @@ $(document).ready(function () {
         // Prevent form submission when clicking on the buttons
         $(document).on('click', '.maxBtn', function (event) {
             event.preventDefault(); // Prevent default form submission
-            var maxVal = parseInt($(this).closest('tr').find('.quantity-input').attr('max'));
+            var maxVal = erpNumber($(this).closest('tr').find('.quantity-input').attr('max'));
             $(this).closest('tr').find('.quantity-input').val(maxVal);
         });
 
@@ -1588,9 +1614,9 @@ $(document).ready(function () {
 
         // Automatically change input value to max if higher value is typed
         $('.quantity-input').on('input', function () {
-            var maxVal = parseInt($(this).attr('max'), 10); // Get the max attribute
-            var currentVal = parseInt($(this).val(), 10); // Get current value
-            if (currentVal > maxVal) {
+            var maxVal = erpNumber($(this).attr('max')); // Get the max attribute
+            var currentVal = erpNumber($(this).val()); // Get current value
+            if (erpMore(currentVal, maxVal)) {
                 $(this).val(maxVal); // Set value to max if exceeded
             }
         });
@@ -1634,9 +1660,9 @@ $(document).ready(function () {
                 var rowMaterialId = $(this).find('input[name="material_id[]"]').val();
                 var rowMaterialId2 = $(this).find('input[name="hidden_material_id[]"]').val();
                 if (rowMaterialId === materialId) {
-                    totalQuantityInTable += parseInt($(this).find('input[name="quantity[]"]').val());
+                    totalQuantityInTable += erpNumber($(this).find('input[name="quantity[]"]').val());
                 } if (rowMaterialId2 === materialId) {
-                    totalQuantityInTable2 += parseInt($(this).find('input[name="hidden_quantity[]"]').val());
+                    totalQuantityInTable2 += erpNumber($(this).find('input[name="hidden_quantity[]"]').val());
                 }
             });
 
@@ -1644,7 +1670,7 @@ $(document).ready(function () {
             var stockItem = stockData.find(item => item.material_id == materialId);
             if (stockItem) {
                 var availableStock = stockItem.total_received + stockItem.stockIn - stockItem.total_returned - stockItem.stockOut + totalQuantityInTable2 - totalQuantityInTable;
-                $('#available_stock').val(availableStock);
+                $('#available_stock').val(erpRound2(availableStock));
                 // $('#available_stock').val(isFinite(availableStock) ? availableStock : 0);
             } else {
                 // If no stock item found, set available stock to 0
@@ -1675,11 +1701,11 @@ $(document).ready(function () {
                     var rowStageId2 = $(this).find('input[name="hidden_stage_id[]"]').val();
 
                     if (rowProductId === productId && rowStageId === stageId) {
-                        totalQuantityInTable += parseInt($(this).find('input[name="quantity[]"]').val());
+                        totalQuantityInTable += erpNumber($(this).find('input[name="quantity[]"]').val());
                     }
 
                     if (rowProductId2 === productId && rowStageId2 === stageId) {
-                        totalQuantityInTable2 += parseInt($(this).find('input[name="hidden_quantity[]"]').val());
+                        totalQuantityInTable2 += erpNumber($(this).find('input[name="hidden_quantity[]"]').val());
                     }
                 });
 
@@ -2009,14 +2035,14 @@ $(document).ready(function () {
             var productName = $('#product_type_id option:selected').text();
             var quantity = parseFloat($('input[name="quantityMaterial"]').val());
             // var quantity = parseInt($('input[name="quantityMaterial"]').val());
-            var availableStock = parseInt($('#available_stock').val());
+            var availableStock = erpNumber($('#available_stock').val());
             // var stageId = $('#stage_id').val() || "0"; 
             var stageId = "0";
 
             if (!materialId || !quantity) return;
 
             if (typeof isIGroupPage === 'undefined') { // Disable Stock Check for IGroup
-                if (quantity > availableStock) {
+                if (erpMore(quantity, availableStock)) {
                     alert("Quantity cannot be greater than available stock.");
                     return;
                 }
@@ -2038,7 +2064,7 @@ $(document).ready(function () {
             }
 
             var updatedStock = availableStock - quantity;
-            $('#available_stock').val(updatedStock);
+            $('#available_stock').val(erpRound2(updatedStock));
 
             var srNo = $('#items-table tbody tr').length + 1;
 
@@ -2046,7 +2072,7 @@ $(document).ready(function () {
                 <td>${srNo}</td>
                 <td>${productName}<input type="hidden" name="product_type_id[]" value="${productId}"><input type="hidden" name="stage_id[]" value="${stageId}"></td>
                 <td>${materialText}<input type="hidden" name="material_id[]" value="${materialId}"></td>
-                <td>${quantity}<input type="hidden" name="quantity[]" value="${quantity}"></td>
+                <td>${erpMoney(quantity)}<input type="hidden" name="quantity[]" value="${quantity}"></td>
                 <td><button type="button" class="btn btn-danger deleteRow">X</button></td>
             </tr>`;
 
@@ -2075,7 +2101,7 @@ $(document).ready(function () {
                     var stageId = stageIds[i];
                     var availableStock = parseFloat($('#available_pstock').val());
 
-                    if (isNaN(availableStock) || quantity > availableStock) {
+                    if (isNaN(availableStock) || erpMore(quantity, availableStock)) {
                         alert("Quantity cannot be greater than available stock.");
                         return;
                     }
@@ -2131,7 +2157,7 @@ $(document).ready(function () {
                         <td>${srNo}</td>
                         <td>${productName}<input type="hidden" name="product_type_id[]" value="${productId}"></td>
                         <td>${stageName}<input type="hidden" name="stage_id[]" value="${stageId}"><input type="hidden" name="material_id[]" value="${materialId}"></td>
-                        <td>${quantity}<input type="hidden" name="quantity[]" value="${quantity}"></td>
+                        <td>${erpMoney(quantity)}<input type="hidden" name="quantity[]" value="${quantity}"></td>
                         <td><button type="button" class="btn btn-danger deletepRow">X</button></td>
                     </tr>`;
                     $('#items-table tbody').append(markup);
@@ -2145,7 +2171,7 @@ $(document).ready(function () {
                     <td>${srNo}</td>
                     <td>${productName}<input type="hidden" name="product_type_id[]" value="${productId}"><input type="hidden" name="stage_id[]" value="${stageId}"></td>
                     <td>${stageName}<input type="hidden" name="material_id[]" value="${materialId}"></td>
-                    <td>${quantity}<input type="hidden" name="quantity[]" value="${quantity}"></td>
+                    <td>${erpMoney(quantity)}<input type="hidden" name="quantity[]" value="${quantity}"></td>
                     <td><button type="button" class="btn btn-danger deletepRow">X</button></td>
                 </tr>`;
                 $('#items-table tbody').append(markup);
@@ -2161,7 +2187,7 @@ $(document).ready(function () {
         $('#component_id').on('change', function () {
             var selectedOption = $(this).find('option:selected');
             var stock = selectedOption.data('stock') || componentStockInfo[$(this).val()]?.stock || 0;
-            $('#available_component_stock').val(stock);
+            $('#available_component_stock').val(erpRound2(stock));
         });
 
         // Event listener for add component button click
@@ -2178,7 +2204,7 @@ $(document).ready(function () {
                 return;
             }
 
-            if (quantity > availableStock) {
+            if (erpMore(quantity, availableStock)) {
                 alert("Quantity cannot be greater than available stock.");
                 return;
             }
@@ -2203,7 +2229,7 @@ $(document).ready(function () {
                 <td>${srNo}</td>
                 <td>${productName}<input type="hidden" name="product_type_id[]" value="${productId}"><input type="hidden" name="stage_id[]" value="0"></td>
                 <td><span class="badge badge-info">Component:</span> ${componentText}<input type="hidden" name="material_id[]" value="0"><input type="hidden" name="component_id[]" value="${componentId}"></td>
-                <td>${quantity}<input type="hidden" name="quantity[]" value="${quantity}"></td>
+                <td>${erpMoney(quantity)}<input type="hidden" name="quantity[]" value="${quantity}"></td>
                 <td><button type="button" class="btn btn-danger deleteComponentRow">X</button></td>
             </tr>`;
 
@@ -2225,15 +2251,15 @@ $(document).ready(function () {
         $('#addBtnIGroup').click(function () {
             var igroupId = $('#igroup_id').val();
             var igroupText = $('#igroup_id option:selected').text();
-            var quantity = parseInt($('input[name="quantityMaterial"]').val());
-            var availableStock = parseInt($('#available_gstock').val());
+            var quantity = erpNumber($('input[name="quantityMaterial"]').val());
+            var availableStock = erpNumber($('#available_gstock').val());
 
             if (!igroupId || !quantity) {
                 alert("Please select a group and enter a valid quantity.");
                 return;
             }
 
-            if (quantity > availableStock) {
+            if (erpMore(quantity, availableStock)) {
                 alert("Quantity cannot be greater than available stock.");
                 return;
             }
@@ -2253,7 +2279,7 @@ $(document).ready(function () {
             }
 
             var updatedStock = availableStock - quantity;
-            $('#available_gstock').val(updatedStock);
+            $('#available_gstock').val(erpRound2(updatedStock));
 
             var srNo = $('#items-table tbody tr').length + 1;
 
@@ -2261,7 +2287,7 @@ $(document).ready(function () {
             <tr>
                 <td>${srNo}</td>
                 <td>${igroupText}<input type="hidden" name="igroup_id[]" value="${igroupId}"></td>
-                <td>${quantity}<input type="hidden" name="quantity[]" value="${quantity}"></td>
+                <td>${erpMoney(quantity)}<input type="hidden" name="quantity[]" value="${quantity}"></td>
                 <td><button type="button" class="btn btn-danger deleteRow">X</button></td>
             </tr>
             `;
@@ -2279,15 +2305,15 @@ $(document).ready(function () {
         $('#addBtnMM').click(function () {
             var materialId = $('#material_id').val();
             var materialText = $('#material_id option:selected').text();
-            var quantity = parseInt($('input[name="quantityMaterial"]').val());
-            var availableStock = parseInt($('#available_stock').val());
+            var quantity = erpNumber($('input[name="quantityMaterial"]').val());
+            var availableStock = erpNumber($('#available_stock').val());
 
             if (!materialId || !quantity) {
                 alert("Please select a material and enter a valid quantity.");
                 return;
             }
 
-            if (quantity > availableStock) {
+            if (erpMore(quantity, availableStock)) {
                 alert("Quantity cannot be greater than available stock.");
                 return;
             }
@@ -2307,7 +2333,7 @@ $(document).ready(function () {
             }
 
             var updatedStock = availableStock - quantity;
-            $('#available_stock').val(updatedStock);
+            $('#available_stock').val(erpRound2(updatedStock));
 
             var srNo = $('#items-table tbody tr').length + 1;
 
@@ -2315,7 +2341,7 @@ $(document).ready(function () {
               <tr>
                 <td>${srNo}</td>
                 <td>${materialText}<input type="hidden" name="material_id[]" value="${materialId}"></td>
-                <td>${quantity}<input type="hidden" name="quantity[]" value="${quantity}"></td>
+                <td>${erpMoney(quantity)}<input type="hidden" name="quantity[]" value="${quantity}"></td>
                 <td><button type="button" class="btn btn-danger deleteRow">X</button></td>
               </tr>
             `;
@@ -2338,10 +2364,10 @@ $(document).ready(function () {
 
         // Event listener for click on delete button in table row
         $(document).on('click', '.deleteRow, .deletepRow', function () {
-            var quantityToRemove = parseInt($(this).closest('tr').find('input[name="quantity[]"]').val());
-            var currentAvailableStock = $(this).hasClass('deleteRow') ? parseInt($('#available_stock').val()) : parseInt($('#available_pstock').val());
+            var quantityToRemove = erpNumber($(this).closest('tr').find('input[name="quantity[]"]').val());
+            var currentAvailableStock = $(this).hasClass('deleteRow') ? erpNumber($('#available_stock').val()) : erpNumber($('#available_pstock').val());
             var updatedStock = currentAvailableStock + quantityToRemove;
-            $(this).hasClass('deleteRow') ? $('#available_stock').val(updatedStock) : $('#available_pstock').val(updatedStock);
+            $(this).hasClass('deleteRow') ? $('#available_stock').val(erpRound2(updatedStock)) : $('#available_pstock').val(erpRound2(updatedStock));
             $(this).closest('tr').remove();
             updateSerialNumbers();
         });
@@ -2403,7 +2429,7 @@ $(document).ready(function () {
                     var rowStageId = $(this).find('input[name="stage_id[]"]').val();
                     var rowSource = $(this).find('input[name="source[]"]').val() || 'general';
                     if (rowProductId == ptcProductTypeId && rowStageId == stageId && rowSource == source) {
-                        totalQuantityInTable += parseInt($(this).find('input[name="quantity[]"]').val()) || 0;
+                        totalQuantityInTable += erpNumber($(this).find('input[name="quantity[]"]').val()) || 0;
                     }
                 });
 
@@ -2414,7 +2440,7 @@ $(document).ready(function () {
                     availableStock = (ptcItem ? parseFloat(ptcItem.available) : 0) - totalQuantityInTable;
                 } else {
                     var stockItem = pstockData.find(item => item.product_type_id == ptcProductTypeId && item.stage_id == stageId);
-                    availableStock = stockItem ? parseInt(stockItem.stockIn || 0) - parseInt(stockItem.stockOut || 0) - totalQuantityInTable : 0;
+                    availableStock = stockItem ? erpNumber(stockItem.stockIn || 0) - erpNumber(stockItem.stockOut || 0) - totalQuantityInTable : 0;
                 }
                 minAvailableStock = Math.min(minAvailableStock, availableStock);
             });
@@ -2524,7 +2550,7 @@ $(document).ready(function () {
                 return;
             }
 
-            if (quantity > availableStock) {
+            if (erpMore(quantity, availableStock)) {
                 alert('Quantity cannot exceed available stock.');
                 return;
             }
@@ -2550,7 +2576,7 @@ $(document).ready(function () {
                 '<td>Material<input type="hidden" name="product_type_id[]" value="0"><input type="hidden" name="stage_id[]" value="0">' +
                 '<input type="hidden" name="component_id[]" value=""><input type="hidden" name="source[]" value="general"></td>' +
                 '<td>' + materialName + '<input type="hidden" name="material_id[]" value="' + materialId + '"></td>' +
-                '<td>' + quantity + ' ' + materialUnit + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
+                '<td>' + erpMoney(quantity) + ' ' + materialUnit + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
                 '<td><button type="button" class="btn btn-danger deleteRow">X</button></td>' +
                 '</tr>';
 
@@ -2566,15 +2592,15 @@ $(document).ready(function () {
         // Add product stage to table
         $('#addBtnStage').on('click', function () {
             var stageIds = $('#stage_id').val() || [];
-            var quantity = parseInt($('#quantityStage').val()) || 0;
+            var quantity = erpNumber($('#quantityStage').val()) || 0;
 
             if (!stageIds.length || quantity <= 0) {
                 alert('Please select at least one stage and enter a valid quantity.');
                 return;
             }
 
-            var availableStock = parseInt($('#available_pstock').val()) || 0;
-            if (quantity > availableStock) {
+            var availableStock = erpNumber($('#available_pstock').val()) || 0;
+            if (erpMore(quantity, availableStock)) {
                 alert('Quantity cannot exceed available stock.');
                 return;
             }
@@ -2608,7 +2634,7 @@ $(document).ready(function () {
                     '<input type="hidden" name="component_id[]" value=""><input type="hidden" name="source[]" value="' + source + '"></td>' +
                     '<td>' + stageName + (source === 'ptc' ? ' <span class="badge badge-info">PTC stock</span>' : '') +
                     '<input type="hidden" name="stage_id[]" value="' + stageId + '"></td>' +
-                    '<td>' + quantity + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
+                    '<td>' + erpMoney(quantity) + '<input type="hidden" name="quantity[]" value="' + quantity + '"></td>' +
                     '<td><button type="button" class="btn btn-danger deletepRow">X</button></td>' +
                     '</tr>';
 
@@ -2779,7 +2805,7 @@ $(document).ready(function () {
                 alert("Please select a material and enter quantity.");
                 return;
             }
-            if (quantity > availableStock) {
+            if (erpMore(quantity, availableStock)) {
                 alert("Quantity cannot be greater than receiveable stock.");
                 return;
             }
@@ -2791,12 +2817,12 @@ $(document).ready(function () {
                 '<input type="hidden" name="r_component_product_type_id[]" value=""></td>' +
                 '<td>' + materialName + '<input type="hidden" name="r_stage_id[]" value="0"></td>' +
                 '<td>None<input type="hidden" name="r_work_logs[]" value="0"></td>' +
-                '<td>' + quantity + '<input type="hidden" name="r_quantity[]" value="' + quantity + '"></td>' +
+                '<td>' + erpMoney(quantity) + '<input type="hidden" name="r_quantity[]" value="' + quantity + '"></td>' +
                 '<td><button type="button" class="btn btn-danger deleteReceiveRow">X</button></td>' +
                 '</tr>';
 
             $('#receive-table tbody').append(markup);
-            $('#receiveable_stock').val(availableStock - quantity);
+            $('#receiveable_stock').val(erpRound2(availableStock - quantity));
             $('#r_quantityMaterial').val('');
             updateReceiveSerialNumbers();
         });
@@ -2807,7 +2833,7 @@ $(document).ready(function () {
             var productName = $('#r_product_type_id option:selected').text();
             var stageId = $('#r_stage_id').val();
             var stageName = $('#r_stage_id option:selected').text();
-            var quantity = parseInt($('#r_quantityProduct').val());
+            var quantity = erpNumber($('#r_quantityProduct').val());
             var selectedOptions = $('#r_pcost_id').val() || [];
             var selectedOptionsText = selectedOptions.map(function (option) {
                 return $('#r_pcost_id option[value="' + option + '"]').text();
@@ -2843,7 +2869,7 @@ $(document).ready(function () {
                 '<input type="hidden" name="r_component_product_type_id[]" value=""></td>' +
                 '<td>' + stageName + '<input type="hidden" name="r_stage_id[]" value="' + stageId + '"></td>' +
                 '<td>' + selectedOptionsString + '<input type="hidden" name="r_work_logs[]" value="' + idsString + '"></td>' +
-                '<td>' + quantity + '<input type="hidden" name="r_quantity[]" value="' + quantity + '"></td>' +
+                '<td>' + erpMoney(quantity) + '<input type="hidden" name="r_quantity[]" value="' + quantity + '"></td>' +
                 '<td><button type="button" class="btn btn-danger deleteReceiveRow">X</button></td>' +
                 '</tr>';
 
@@ -2996,7 +3022,7 @@ $(document).ready(function () {
                 var rowProductId = $(this).find('input[name="product_type_id[]"]').val();
                 // Checking both material ID and product ID to accurately identify the row
                 if (rowMaterialId === materialId && rowProductId === productId) {
-                    totalQuantityInTable += parseInt($(this).find('input[name="quantity[]"]').val()) || 0;
+                    totalQuantityInTable += erpNumber($(this).find('input[name="quantity[]"]').val()) || 0;
                 }
             });
 
@@ -3025,7 +3051,7 @@ $(document).ready(function () {
             var productName = parts.slice(0, 2).join(' - ');
             var stageId = $('#stage_id').val();
             var stageName = $('#stage_id option:selected').text();
-            var quantity = parseInt($('input[name="quantityProduct"]').val());
+            var quantity = erpNumber($('input[name="quantityProduct"]').val());
 
             // Retrieve all selected product costs
             var selectedOptions = $('#pcost_id').val();
@@ -3054,7 +3080,7 @@ $(document).ready(function () {
                 <td>${productName}<input type="hidden" name="product_type_id[]" value="${productId}"><input type="hidden" name="material_id[]" value="${materialId}"></td>
                 <td>${stageName}<input type="hidden" name="stage_id[]" value="${stageId}"></td>
                 <td>${selectedOptionsString}<input type="hidden" name="work_logs[]" value="${idsString}"></td>
-                <td>${quantity}<input type="hidden" name="quantity[]" value="${quantity}"></td>
+                <td>${erpMoney(quantity)}<input type="hidden" name="quantity[]" value="${quantity}"></td>
                 <td><button type="button" class="btn btn-danger deleteRow">X</button></td>
             </tr>`;
 
@@ -3082,8 +3108,8 @@ $(document).ready(function () {
             var articleNo = previousDisabledValues[0].replace('========== ', '').trim();
             var articleSize = previousDisabledValues[1].replace('Size ', '').trim();
             var productName = `${articleNo} - Size ${articleSize}`;
-            var quantity = parseInt($('input[name="quantityMaterial"]').val());
-            var availableStock = parseInt($('#receiveable_stock').val());
+            var quantity = erpNumber($('input[name="quantityMaterial"]').val());
+            var availableStock = erpNumber($('#receiveable_stock').val());
             var stageId = '0';
             var idsString = '0';
             var workLog = 'None';
@@ -3094,7 +3120,7 @@ $(document).ready(function () {
 
             if (!materialId || !quantity) return;
 
-            if (quantity > availableStock) {
+            if (erpMore(quantity, availableStock)) {
                 alert("Quantity cannot be greater than available stock.");
                 return;
             }
@@ -3111,14 +3137,14 @@ $(document).ready(function () {
                 <td>${productName}<input type="hidden" name="material_id[]" value="${materialId}"><input type="hidden" name="product_type_id[]" value="${productId}"></td>
                 <td>${materialName}<input type="hidden" name="stage_id[]" value="${stageId}"></td>
                 <td>${workLog}<input type="hidden" name="work_logs[]" value="${idsString}"></td>
-                <td>${quantity}<input type="hidden" name="quantity[]" value="${quantity}"></td>
+                <td>${erpMoney(quantity)}<input type="hidden" name="quantity[]" value="${quantity}"></td>
                 <td><button type="button" class="btn btn-danger deleteRow">X</button></td>
             </tr>`;
 
             $('#items-table tbody').append(markup);
 
             var updatedStock = availableStock - quantity;
-            $('#receiveable_stock').val(updatedStock);
+            $('#receiveable_stock').val(erpRound2(updatedStock));
 
             $('input[name="quantityMaterial"]').val('');
             updateSerialNumbers();
@@ -3133,10 +3159,10 @@ $(document).ready(function () {
 
         // Event listener for click on delete button in table row
         $('#items-table').on('click', '.deleteRow', function () {
-            var quantityToRemove = parseInt($(this).closest('tr').find('input[name="quantity[]"]').val());
-            var currentAvailableStock = parseInt($('#receiveable_stock').val());
+            var quantityToRemove = erpNumber($(this).closest('tr').find('input[name="quantity[]"]').val());
+            var currentAvailableStock = erpNumber($('#receiveable_stock').val());
             var updatedStock = currentAvailableStock + quantityToRemove;
-            $('#receiveable_stock').val(updatedStock);
+            $('#receiveable_stock').val(erpRound2(updatedStock));
             $(this).closest('tr').remove();
             updateSerialNumbers();
         });
@@ -3280,7 +3306,7 @@ $(document).ready(function () {
                 <td>${evName}<input type="hidden" name="table_id[]" value="${tableId}">
                 <input type="hidden" name="table_name[]" value="${tname}"></td>
                 <td>${headName}<input type="hidden" name="head_id[]" value="${headId}"></td>
-                <td>${amount}<input type="hidden" name="amount[]" value="${amount}"></td>
+                <td>${erpMoney(amount)}<input type="hidden" name="amount[]" value="${amount}"></td>
                 <td><button type="button" class="deleteRowBtn btn btn-danger">X</button></td>
             </tr>`);
             // Insert the new row in sorted order based on table_id

@@ -82,8 +82,8 @@
                         </small>
                       </td>
                       <td>
-                        <span class="badge badge-info">{{ $item['current_stock'] }}</span>
-                        <br><small class="text-muted">Free {{ $item['free_stock'] ?? 0 }} &middot; Reserved {{ $item['reserved_stock'] ?? 0 }}</small>
+                        <span class="badge badge-info">{{ number_format((float) ($item['current_stock']), 2) }}</span>
+                        <br><small class="text-muted">Free {{ number_format((float) ($item['free_stock'] ?? 0), 2) }} &middot; Reserved {{ number_format((float) ($item['reserved_stock'] ?? 0), 2) }}</small>
                       </td>
                       <td>
                         <span class="badge badge-warning">{{ $item['unclosed_ptc'] }}</span>
@@ -93,7 +93,7 @@
                       </td>
                       <td>
                         <span class="badge {{ $statusClass }}">
-                          {{ $item['total_needed'] > 0 ? '+' : '' }}{{ $item['total_needed'] }}
+                          {{ $item['total_needed'] > 0 ? '+' : '' }}{{ number_format((float) ($item['total_needed']), 2) }}
                         </span>
                         <br>
                         <small class="text-muted">{{ $statusText }}</small>
@@ -109,7 +109,7 @@
                                   @if($item['total_needed'] > 0)
                                     <br>
                                     <span class="text-danger">
-                                      Need: {{ $material->quantity * $item['total_needed'] }} {{ $material->unit_name }}
+                                      Need: {{ number_format($material->quantity * $item['total_needed'], 2) }} {{ $material->unit_name }}
                                     </span>
                                   @endif
                                 </small>

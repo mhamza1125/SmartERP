@@ -201,7 +201,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" step="0.001" class="form-control" name="quantityComponent" id="quantityComponent" placeholder="0">
+                    <input type="number" min="0" step="0.01" class="form-control" name="quantityComponent" id="quantityComponent" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -243,7 +243,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="quantityStage" id="quantityStage" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="quantityStage" id="quantityStage" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -434,7 +434,7 @@ $(document).ready(function() {
         }
 
         var updatedStock = availableStock - quantity;
-        $('#available_component_stock').val(updatedStock);
+        $('#available_component_stock').val(erpRound2(updatedStock));
         componentStockInfo[componentId].stock = updatedStock;
 
         var componentInfo = componentStockInfo[componentId];
@@ -444,7 +444,7 @@ $(document).ready(function() {
             <td>${srNo}</td>
             <td>${ptcProductName}<input type="hidden" name="product_type_id[]" value="${ptcProductTypeId}"><input type="hidden" name="stage_id[]" value="0"><input type="hidden" name="component_id[]" value="${componentId}"><input type="hidden" name="source[]" value="general"></td>
             <td><span class="badge badge-warning">Component:</span> ${componentInfo.article_no} - ${componentInfo.name} (${componentInfo.size_name})<input type="hidden" name="material_id[]" value="0"></td>
-            <td>${quantity}<input type="hidden" name="quantity[]" value="${quantity}"></td>
+            <td>${erpMoney(quantity)}<input type="hidden" name="quantity[]" value="${quantity}"></td>
             <td><button type="button" class="btn btn-danger deleteComponentRow">X</button></td>
         </tr>`;
 

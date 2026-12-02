@@ -63,9 +63,9 @@
                     <tr>
                       <td>{{ $loop->index + 1 }}</td>
                       <td>{{ $data['ENO'] }} - {{ $data['NAME'] }}</td>
-                      <td>{{ number_format($data['SALARY']) }}</td>
-                      <td>{{ number_format($debit) }}</td>
-                      <td>{{ number_format($data['SALARY'] - $debit) }}</td>
+                      <td>{{ number_format($data['SALARY'], 2) }}</td>
+                      <td>{{ number_format($debit, 2) }}</td>
+                      <td>{{ number_format($data['SALARY'] - $debit, 2) }}</td>
                       <td class="text-right">{{ $data['TOTAL_LATE'] }}</td>
                       <td class="text-right">{{ $data['TOTAL_OVERTIME'] }}</td>
                       <td>{{ $data['TOTAL_ABSENTS'] }}</td>

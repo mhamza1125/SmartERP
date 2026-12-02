@@ -45,7 +45,7 @@
                   <td><b>Joining Date: </b> {{\Carbon\Carbon::parse($employee['joining_date'])->format('d-m-Y')}}</td>
                 </tr>
                 <tr>
-                  <td><b>Current Salary: </b> Rs. {{number_format($employee['salary'])}} </td>
+                  <td><b>Current Salary: </b> Rs. {{number_format($employee['salary'], 2)}} </td>
                   <td><b>Attendance No: </b> {{$employee['attendance_id']}}</td>
                   <td><b>Address: </b> {{$employee['address']}}, {{$employee['cname']}}</td>
                 </tr>
@@ -168,7 +168,7 @@
                         <td>{{ $emp['designation'] ?? '-' }}</td>
                         <td>{{ $emp['from_date'] ? \Carbon\Carbon::parse($emp['from_date'])->format('d-m-Y') : '-' }}</td>
                         <td>{{ $emp['to_date'] ? \Carbon\Carbon::parse($emp['to_date'])->format('d-m-Y') : '-' }}</td>
-                        <td>{{ $emp['salary'] ? 'Rs. ' . number_format($emp['salary']) : '-' }}</td>
+                        <td>{{ $emp['salary'] ? 'Rs. ' . number_format($emp['salary'], 2) : '-' }}</td>
                         <td>{{ $emp['reason_for_leaving'] ?? '-' }}</td>
                       </tr>
                     @endif

@@ -62,6 +62,16 @@ Add domain-specific methods beyond these five as needed in each concrete reposit
 - Format all monetary values via `NumberHelper` — never format currency manually
 - Report views go in `resources/views/reports/`
 
+## 8a. Decimal Values (prices, quantities, amounts — 2026-12-02)
+- Up to 2 decimal places, any value (10.37 as well as 10.50); whole numbers display with `.00`
+- Inputs: `<input type="number" step="0.01">` with a `min` that is a multiple of 0.01 (the browser counts steps from `min`: `min="0.001"` would refuse 10.37). Only counts (cartons, pallets, ages, years, minutes) and per-piece ratios keep other steps
+- Validation: `numeric|...|decimal:0,2`
+- Storage: `DECIMAL(15,2)` for new price / quantity / amount columns, never DOUBLE or INT
+- Calculations: round results to 2 places (`round($price * $qty, 2)`); never `(int)` a price, quantity or wage; compare stock with the existing EPSILON tolerances
+- Display: `number_format($value, 2)`; inside an input `value=""` or a `data-` attribute use `number_format($value, 2, '.', '')` (no thousands separator); in error messages a trimmed number ("only 10 left") is fine
+- JS (`public/assets/js/custom.js`): read numbers with `erpNumber()` (accepts "1,234.50"; never `parseInt` for a quantity or price), round with `erpRound2()`, compare stock with `erpMore(a, b)`, show quantities / money with `erpMoney()` ("10,000.00", as the server shows them) in table rows and totals; stock boxes get `erpRound2()` values
+- A global `input` handler in custom.js keeps every `step="0.01"` box at 2 decimals while typing. It matters because item forms copy the "add" boxes into hidden `quantity[]` / `price[]` fields, which the browser never checks - so the server rule must exist on the hidden array too (`quantity.*`, `debit.*`, `r_quantity.*`, ...), also in controller actions that take a plain `Request`
+
 ## 9. Route Conventions
 - All routes in `routes/web.php`; group by module using `Route::prefix('module')->group()`
 - Named routes are required for all routes; follow `module.action` pattern (e.g., `order.index`, `order.store`)

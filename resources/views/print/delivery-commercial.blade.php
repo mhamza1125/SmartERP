@@ -51,7 +51,7 @@
     </div>
     <div class="meta-field">
         <span class="meta-label">Total QTY</span>
-        <span class="meta-value mono">{{ number_format($totalQuantity) }}</span>
+        <span class="meta-value mono">{{ number_format($totalQuantity, 2) }}</span>
     </div>
     @if(!empty($packingList['carton_count']))
     <div class="meta-field">
@@ -142,7 +142,7 @@
                 @endif
                 <td class="text-left">{{ $item->name }}</td>
                 <td class="text-center">{{ $item->hname ?? 'N/A' }}</td>
-                <td class="num">{{ number_format($item->quantity) }}</td>
+                <td class="num">{{ number_format($item->quantity, 2) }}</td>
                 <td class="num">{{ number_format($item->price ?? 0, 2) }}</td>
                 <td class="num">{{ number_format(\App\Support\InvoiceTotals::lineTotal($item), 2) }}</td>
             </tr>
@@ -151,7 +151,7 @@
         <tfoot>
             <tr>
                 <td colspan="{{ $showLineOrders ? 5 : 4 }}" class="text-right">Items Total</td>
-                <td class="num">{{ number_format($totalQuantity) }}</td>
+                <td class="num">{{ number_format($totalQuantity, 2) }}</td>
                 <td></td>
                 <td class="num">{{ number_format($itemsTotal, 2) }}</td>
             </tr>

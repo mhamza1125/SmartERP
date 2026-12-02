@@ -4,7 +4,7 @@
   Params: $personWages, $personWageHistory.
 --}}
 @php
-  $num = fn ($v) => $v === null ? null : rtrim(rtrim(number_format((float) $v, 2), '0'), '.');
+  $num = fn ($v) => $v === null ? null : number_format((float) $v, 2);
 @endphp
 <h5 class="mt-4 mb-2">Product Wages (Own Rates)</h5>
 <p class="text-muted small mb-2">Wages set for this person on the products' Costing / Wages. Work without an own rate is paid at the general wage.</p>

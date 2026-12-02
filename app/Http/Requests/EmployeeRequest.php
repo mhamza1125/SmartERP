@@ -36,7 +36,8 @@ class EmployeeRequest extends FormRequest
             'cnic' => 'required|max:255',
             'phone1' => 'required|max:255',
             'phone2' => '',
-            'salary' => '',
+            'salary' => 'nullable|numeric|min:0|decimal:0,2',
+            'credit' => 'nullable|numeric|decimal:0,2', // opening balance (not an employees column)
             'address' => 'required|max:255',
             'designation' => '',
             'description' => '',
@@ -58,7 +59,7 @@ class EmployeeRequest extends FormRequest
             'employment_history.*.designation' => 'nullable|string|max:255',
             'employment_history.*.from_date' => 'nullable|date',
             'employment_history.*.to_date' => 'nullable|date',
-            'employment_history.*.salary' => 'nullable|numeric|min:0',
+            'employment_history.*.salary' => 'nullable|numeric|min:0|decimal:0,2',
             'employment_history.*.reason_for_leaving' => 'nullable|string|max:500',
             'image' => 'nullable|array',
             'image.*' => Uploads::imageRules(),

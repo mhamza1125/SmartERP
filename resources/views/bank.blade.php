@@ -52,7 +52,7 @@
                       <td>{{$item->account_title}}</td>
                       <td>{{$item->account}}</td>
                       <td>{{$item->hname}}</td>
-                      <td>{{ $ownAccount ? number_format($balanceRow ? $balanceRow->tdebit - $balanceRow->tcredit : 0) : '-' }}</td>
+                      <td>{{ $ownAccount ? number_format($balanceRow ? $balanceRow->tdebit - $balanceRow->tcredit : 0, 2) : '-' }}</td>
                       <td class="text-nowrap">
                         @if($ownAccount)
                           @if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('transaction.showBBalance', $item->bank_id) }}" class="btn btn-success btn-sm">Ledger</a>@endif

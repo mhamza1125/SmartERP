@@ -108,7 +108,7 @@
                                   {{($item->name)? $item->name:$item->stage}}
                                 @endif
                               </td>
-                              <td>{{$item->quantity}} {{($item->uname)? $item->uname:$item->puname}}</td>
+                              <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{($item->uname)? $item->uname:$item->puname}}</td>
                               <td>{{ $item->pqty != 0 ? bcdiv($item->quantity, $item->pqty, 1) : $item->quantity }} {{$item->puname}}</td>
                               {{-- <td>{{ $item->pqty != 0 ? bcdiv($item->quantity, $item->pqty, 1) : '0' }} Units</td> --}}
                             </tr>
@@ -153,7 +153,7 @@
                                   {{($item->name)? $item->name:$item->stage}}
                                 @endif
                               </td>
-                              <td>{{$item->total_quantity}} {{($item->uname)? $item->uname:$item->puname}}</td>
+                              <td>{{ number_format((float) ($item->total_quantity ?? 0), 2) }} {{($item->uname)? $item->uname:$item->puname}}</td>
                             </tr>
                           @endforeach
                         @else
@@ -209,7 +209,7 @@
                                     @endif
                                   @endforeach
                                 </td>
-                                <td>{{$item->quantity}} {{($item->uname)? $item->uname:$item->puname}}    </td>
+                                <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{($item->uname)? $item->uname:$item->puname}}    </td>
                               </tr>
                               @endif
                             @endforeach

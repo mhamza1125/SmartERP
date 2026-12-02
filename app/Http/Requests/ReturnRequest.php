@@ -28,7 +28,7 @@ class ReturnRequest extends FormRequest
             'description' => '',
             // Return Items
             'receive_material_id.*' => 'required',
-            'quantity.*' => 'required',
+            'quantity.*' => 'required|numeric|min:0|decimal:0,2',
             'remarks' => '',
             // Product lines: stage the pieces are returned from (empty = the purchased stage);
             // from Rejection also the stage they were rejected at (0 = not recorded)

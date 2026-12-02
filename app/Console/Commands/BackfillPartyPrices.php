@@ -88,7 +88,7 @@ class BackfillPartyPrices extends Command
                 $items++;
                 $last = null;
                 foreach ($groupLines as $line) {
-                    $price = round((float) $line->price, 3);
+                    $price = round((float) $line->price, 2);
                     if ($last !== null && $price === $last) {
                         continue;
                     }

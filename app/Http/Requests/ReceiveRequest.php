@@ -36,13 +36,13 @@ class ReceiveRequest extends FormRequest
             'inspection_date' => 'required|array',
             'inspection_date.*' => 'required|date',
             'quantity' => 'required|array',
-            'quantity.*' => 'required|numeric|min:0',
+            'quantity.*' => 'required|numeric|min:0|decimal:0,2',
             'approved_qty' => 'required|array',
-            'approved_qty.*' => 'required|numeric|min:0',
+            'approved_qty.*' => 'required|numeric|min:0|decimal:0,2',
             'rejected_qty' => 'required|array',
-            'rejected_qty.*' => 'required|numeric|min:0',
+            'rejected_qty.*' => 'required|numeric|min:0|decimal:0,2',
             'pending_qty' => 'required|array',
-            'pending_qty.*' => 'required|numeric|min:0',
+            'pending_qty.*' => 'required|numeric|min:0|decimal:0,2',
         ];
     }
 

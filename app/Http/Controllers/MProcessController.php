@@ -254,7 +254,7 @@ class MProcessController extends Controller
             $bmaterial = $bmaterials[$key] ?? null;
             $aquantity = $aquantities[$key] ?? null;
             $bquantity = $bquantities[$key] ?? null;
-            $total = $price * $bquantity;
+            $total = round((float) $price * (float) $bquantity, 2);
 
             $purchaseItem = [
                 'purchase_id' => $getId,

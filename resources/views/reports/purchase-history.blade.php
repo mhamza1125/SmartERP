@@ -1,7 +1,7 @@
 @extends('index')
 @section('content')
 @php
-  $qty = fn ($value) => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
+  $qty = fn ($value) => number_format((float) $value, 2);
   $unit = $type === 'material' ? ($selected->uname ?? '') : '';
   $canOpenPurchase = auth()->user()->can('show', App\Models\Purchase::class);
 @endphp

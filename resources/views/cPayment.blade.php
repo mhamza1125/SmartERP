@@ -88,7 +88,7 @@
                           <td>{{$item->vendor_no}} - {{$item->fname}}</td>
                           <td>{{ $details[$item->transaction_id]->type ?? transactionLabel($item->transaction_type) }}</td>
                           <td>{{ $details[$item->transaction_id]->summary ?? '' }}</td>
-                          <td>{{number_format($item->debit ? $item->debit : $item->credit)}}</td>
+                          <td>{{number_format($item->debit ? $item->debit : $item->credit, 2)}}</td>
                           <td>
                             @if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('transaction.showCPayment', $item->transaction_id) }}" class="btn btn-info btn-sm">View</a>@endif
                             @if(auth()->user()->can('edit', App\Models\Transaction::class))<a href="{{ route('transaction.editCPayment', $item->transaction_id) }}" class="btn btn-primary btn-sm">Edit</a>@endif

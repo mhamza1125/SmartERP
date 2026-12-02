@@ -64,7 +64,7 @@
                 <div class="col-md-5">
                   <div class="form-group">
                     <label>Wages</label>
-                    <input type="number" min="0" class="form-control" name="amount" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="amount" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">
@@ -105,7 +105,7 @@
                             <td>{{$item->hname}}
                               <input type="hidden" name="head_id[]" value="{{$item->head_id}}">
                             </td>
-                            <td>{{$item->amount}}
+                            <td>{{ number_format((float) ($item->amount ?? 0), 2) }}
                               <input type="hidden" name="amount[]" value="{{$item->amount}}"></td>
                             </td>
                             <td><button class="deleteRowBtn btn btn-danger">X</button></td>

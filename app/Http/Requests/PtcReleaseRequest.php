@@ -26,7 +26,7 @@ class PtcReleaseRequest extends FormRequest
             'description' => 'nullable|string|max:1000',
             'product_type_id' => 'required|integer|min:1',
             'stage_id' => 'required|integer|min:1',
-            'quantity' => 'required|numeric|gt:0',
+            'quantity' => 'required|numeric|gt:0|decimal:0,2',
         ];
     }
 }

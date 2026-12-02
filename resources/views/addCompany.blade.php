@@ -82,13 +82,13 @@
                 <div class="col-md-4">
                   <div class="form-group">
                     <label>Overtime Rate <small class="text-muted">(x normal hourly wage)</small></label>
-                    <input type="number" step="0.05" min="0" max="10" class="form-control" name="overtime_multiplier" value="{{ old('overtime_multiplier', 2) }}">
+                    <input type="number" step="0.01" min="0" max="10" class="form-control" name="overtime_multiplier" value="{{ old('overtime_multiplier', 2) }}">
                   </div>
                 </div>
                 <div class="col-md-4">
                   <div class="form-group">
                     <label>Late Deduction <small class="text-muted">(x normal hourly wage)</small></label>
-                    <input type="number" step="0.05" min="0" max="10" class="form-control" name="late_multiplier" value="{{ old('late_multiplier', 1) }}">
+                    <input type="number" step="0.01" min="0" max="10" class="form-control" name="late_multiplier" value="{{ old('late_multiplier', 1) }}">
                   </div>
                 </div>
                 <div class="col-md-4">

@@ -122,7 +122,7 @@
                               <td>{{$item->sname}}</td>
                               <td>{{$item->name}}</td>
                               <td>{{$item->uname}}</td>
-                              <td>{{$item->quantity}}</td>
+                              <td>{{ number_format((float) ($item->quantity ?? 0), 2) }}</td>
                               {{-- <td>{{ $item->box_quantity ? number_format($item->box_quantity) . ' boxes' : 'N/A' }}</td> --}}
                               <td>{{number_format($item->price, 2)}} {{-- {{$item->cname}} --}}</td>
                               <td>{{number_format($item->quantity * $item->price, 2)}}</td>
@@ -215,7 +215,7 @@
                             <tr>
                               <td>{{ $index++ }}</td>
                               <td>{{ $product }}</td>
-                              <td>{{ number_format($data['quantity']) }} pcs / {{ number_format($data['boxes'], 2) }} boxes</td>
+                              <td>{{ number_format($data['quantity'], 2) }} pcs / {{ number_format($data['boxes'], 2) }} boxes</td>
                             </tr>
                           @endforeach
                         @else

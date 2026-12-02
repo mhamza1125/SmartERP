@@ -83,7 +83,7 @@
                         <tr>
                           <td>{{$loop->index + 1}}</td>
                           <td>{{$item->name}}</td>
-                          <td>{{$item->quantity}} {{$item->hname}}</td>
+                          <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{$item->hname}}</td>
                         </tr>
                         @endif
                       @endforeach

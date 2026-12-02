@@ -101,8 +101,8 @@ class DashboardController extends Controller
                 ->map(function ($ptc) {
                     // Extract quantity from description field
                     $qty = 0;
-                    if (preg_match('/\[QTY:(\d+)\]/i', $ptc->description, $matches)) {
-                        $qty = (int) $matches[1];
+                    if (preg_match('/\[QTY:(\d+(?:\.\d+)?)\]/i', $ptc->description, $matches)) {
+                        $qty = (float) $matches[1];
                     }
                     $ptc->quantity = $qty;
 

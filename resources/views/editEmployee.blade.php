@@ -150,7 +150,7 @@
                 <div class="col-md-4">
                   <div class="form-group">
                     <label>Employee Salary (Optional)</label>
-                    <input type="number" min="0" class="form-control" name="salary" value="{{$employee['salary']}}">
+                    <input type="number" step="0.01" min="0" class="form-control" name="salary" value="{{$employee['salary']}}">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Employee Salary</div>
                   </div>
@@ -166,7 +166,7 @@
                         $obType = $openingBalance->debit ? 'debit' : 'credit';
                       }
                     @endphp
-                    <input type="number" class="form-control" name="credit" required value="{{old('credit') ?? $obAmount}}">
+                    <input type="number" step="0.01" class="form-control" name="credit" required value="{{old('credit') ?? $obAmount}}">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Opening Balance</div>
                   </div>

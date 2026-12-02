@@ -151,7 +151,7 @@
                             <td>{{$item->sname}}</td>
                             <td>{{$item->hname}}</td>
                             <td>{{$item->puname}}</td>
-                            <td>{{$item->quantity}}</td>
+                            <td>{{ number_format((float) ($item->quantity ?? 0), 2) }}</td>
                           </tr>
                         @endunless
                       @php $product_id = $item->product_id; @endphp
@@ -206,9 +206,9 @@
                           <td>{{$loop->index + 1}}</td>
                           <td>{{$item->vehicle_no}}</td>
                           @foreach($rowQtys as $qty)
-                            <td>{{$qty}}</td>
+                            <td>{{ number_format((float) ($qty), 2) }}</td>
                           @endforeach
-                          <td>{{$item->totalQty}}</td>
+                          <td>{{ number_format((float) ($item->totalQty), 2) }}</td>
                         </tr>
                       @endforeach
                     @endif
@@ -249,7 +249,7 @@
                             <td>{{$index++}}</td>
                             <td>{{$item->material_no}}</td>
                             <td>{{$item->mname}}</td>
-                            <td>{{$item->quantity}}</td>
+                            <td>{{ number_format((float) ($item->quantity ?? 0), 2) }}</td>
                           </tr>
                         @endunless
                       @endforeach
@@ -288,7 +288,7 @@
                               @else
                                 Cash Payment
                               @endif</td>
-                          <td>{{number_format($item->debit)}}</td>
+                          <td>{{number_format($item->debit, 2)}}</td>
                           <td>{{$item->description}}</td>
                         </tr>
                       @endforeach

@@ -319,7 +319,7 @@
                                               <td>{{$item->material_no}}</td>
                                               <td>{{$item->name}}</td>
                                               <td>{{$item->quantity}}</td>
-                                              <td>{{$item->cprice * $item->quantity}}</td>
+                                              <td>{{ number_format($item->cprice * $item->quantity, 2) }}</td>
                                               <td>{{$item->hname}}</td>
                                             </tr>
                                             @php $mprice += $item->cprice * $item->quantity; @endphp
@@ -331,7 +331,7 @@
                                       <td></td>
                                       <td></td>
                                       <td></td>
-                                      <td><b>Material Cost :</b> {{$mprice}}</td>
+                                      <td><b>Material Cost :</b> {{ number_format((float) ($mprice), 2) }}</td>
                                       <td></td>
                                     </tr>
                                     <tr>
@@ -339,7 +339,7 @@
                                       <td></td>
                                       <td></td>
                                       <td></td>
-                                      <td><b>Wages Cost:</b> {{$pWages}}</td>
+                                      <td><b>Wages Cost:</b> {{ number_format((float) ($pWages), 2) }}</td>
                                       <td></td>
                                     </tr>
                                     <tr>
@@ -347,7 +347,7 @@
                                       <td></td>
                                       <td></td>
                                       <td></td>
-                                      <td><b>Total Cost:</b> {{$mprice + $pWages}}</td>
+                                      <td><b>Total Cost:</b> {{ number_format($mprice + $pWages, 2) }}</td>
                                       <td></td>
                                     </tr> 
                                   </tbody>
@@ -383,7 +383,7 @@
                                   <td>{{$loop->index + 1}}</td>
                                   <td>{{$item->employee_no ?? $item->vendor_no}}{{$item->name ? ' - '.$item->name : 'General Cost'}}</td>                    
                                   <td>{{$item->hname}}</td>
-                                  <td>{{$item->amount}}</td>
+                                  <td>{{ number_format((float) ($item->amount), 2) }}</td>
                                 </tr>
                               @endforeach
                             @endif
@@ -442,7 +442,7 @@
                                 <td>{{ $item->vendor_no }}{{ $item->fname ? ' - '.$item->fname : '' }}</td>
                                 <td>{{ $item->size_name }}</td>
                                 <td>{{ $item->stage_name ?? '-' }}</td>
-                                <td class="text-right">{{ number_format($item->quantity) }}</td>
+                                <td class="text-right">{{ number_format($item->quantity, 2) }}</td>
                                 <td class="text-right">{{ number_format($item->price, 2) }}</td>
                                 <td class="text-right">{{ number_format($item->total, 2) }}</td>
                               </tr>

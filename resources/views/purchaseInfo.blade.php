@@ -132,9 +132,9 @@
                                 <td>{{ $item->name ?? '' }}</td>
                               @endif
                               <td class="text-center">{{$item->hname}}</td>
-                              <td class="text-center">{{number_format($item->quantity)}}</td>
-                              <td class="text-center">{{number_format($item->price)}}</td>
-                              <td class="text-center">{{number_format($item->quantity * $item->price)}}</td>
+                              <td class="text-center">{{number_format($item->quantity, 2)}}</td>
+                              <td class="text-center">{{number_format($item->price, 2)}}</td>
+                              <td class="text-center">{{number_format($item->quantity * $item->price, 2)}}</td>
                             </tr>
                           @endforeach
                         @endif
@@ -146,7 +146,7 @@
                         <tr>
                           <th colspan="4"></th>
                           <th colspan="2" class="text-center">Grand Total:</th>
-                          <th>{{ number_format($total) }}</th>
+                          <th>{{ number_format($total, 2) }}</th>
                         </tr>
                       </tfoot>
                     </table>
@@ -170,10 +170,10 @@
                               <td>{{$loop->index + 1}}</td>
                               <td>{{$item->pmaterial_no}} - {{$item->pname}}</td>
                               <td>{{$item->material_no}} - {{$item->name}}</td>
-                              <td>{{number_format($item->before_qty)}} {{$item->phname}}</td>
-                              <td>{{number_format($item->quantity)}} {{$item->hname}}</td>
-                              <td>{{number_format($item->price)}}</td>
-                              <td>{{number_format($item->quantity * $item->price)}}</td>
+                              <td>{{number_format($item->before_qty, 2)}} {{$item->phname}}</td>
+                              <td>{{number_format($item->quantity, 2)}} {{$item->hname}}</td>
+                              <td>{{number_format($item->price, 2)}}</td>
+                              <td>{{number_format($item->quantity * $item->price, 2)}}</td>
                             </tr>
                           @endforeach
                         @endif
@@ -185,7 +185,7 @@
                         <tr>
                           <th colspan="3"></th>
                           <th colspan="2" class="text-center">Grand Total:</th>
-                          <th>{{ number_format($total) }}</th>
+                          <th>{{ number_format($total, 2) }}</th>
                         </tr>
                       </tfoot>
                     </table>
@@ -231,10 +231,10 @@
                                 <td>{{ $item->name ?? '' }}</td>
                               @endif
                               <td class="text-center">{{$item->hname}}</td>
-                              <td class="text-center">{{$item->quantity}}</td>
-                              <td class="text-center">{{$item->rqty}}</td>
-                              <td class="text-center">{{ $item->rqty2 ?? '0' }}</td>
-                              <td class="text-center">{{$item->quantity - $item->rqty + $item->rqty2}}</td>
+                              <td class="text-center">{{ number_format((float) ($item->quantity ?? 0), 2) }}</td>
+                              <td class="text-center">{{ number_format((float) ($item->rqty ?? 0), 2) }}</td>
+                              <td class="text-center">{{ number_format((float) ($item->rqty2 ?? 0), 2) }}</td>
+                              <td class="text-center">{{ number_format($item->quantity - $item->rqty + $item->rqty2, 2) }}</td>
                               <td class="text-center"><button type="button" class="btn btn-icon btn-sm btn-info" data-toggle="modal" data-target="#exampleModal{{$item->purchase_item_id}}"><i class="fas fa-info-circle"></i></button></td>
                             </tr>
                           @endforeach
@@ -283,7 +283,7 @@
                           @foreach($transaction as $item)
                             <tr>
                               <td>{{$loop->index + 1}}</td>
-                              <td>{{number_format($item->credit)}}</td>
+                              <td>{{number_format($item->credit, 2)}}</td>
                               <td>{{\Carbon\Carbon::parse($item->transaction_date)->format('d-m-Y')}}</td>
                               <td>@if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('transaction.showVPayment', $item->transaction_id) }}" class="btn btn-info btn-sm">View</a>@endif</td>
                             </tr>
@@ -294,8 +294,8 @@
                       <tfoot>
                         <tr>
                           <th></th>
-                          <th>Total: {{ number_format($total) }} | Paid: {{ number_format($total2) }}</th>
-                          <th>Remaining: {{ number_format($total - $total2) }}</th>
+                          <th>Total: {{ number_format($total, 2) }} | Paid: {{ number_format($total2, 2) }}</th>
+                          <th>Remaining: {{ number_format($total - $total2, 2) }}</th>
                           <th></th>
                         </tr>
                       </tfoot>
@@ -337,7 +337,7 @@
                                     <td>{{ $item->name ?? '' }}</td>
                                   @endif
                                   <td class="text-center">{{$item->hname}}</td>
-                                  <td class="text-center">{{$item->rqty}}</td>
+                                  <td class="text-center">{{ number_format((float) ($item->rqty ?? 0), 2) }}</td>
                                   <td class="text-center">{{\Carbon\Carbon::parse($item->inspection_date)->format('d-m-Y')}}</td>
                                 </tr>
                               @endif
@@ -399,7 +399,7 @@
                                     <td>{{ $item->name ?? '' }}</td>
                                   @endif
                                   <td class="text-center">{{$item->hname}}</td>
-                                  <td class="text-center">{{$item->rqty}}</td>
+                                  <td class="text-center">{{ number_format((float) ($item->rqty ?? 0), 2) }}</td>
                                   <td>{{$item->remarks}}</td>
                                 </tr>
                               @endif
@@ -457,7 +457,7 @@
                       @else
                         {{$purchase->name}} - {{ $item->sname }} - {{$item->hname}}
                       @endif
-                      | Order Qty: {{$purchase->quantity}}
+                      | Order Qty: {{ number_format((float) ($purchase->quantity), 2) }}
                     </th>
                   </tr>
                   <tr>
@@ -515,7 +515,7 @@
                             $balance += $transaction['qty'];
                           }
                         @endphp
-                        {{$balance}}
+                        {{ number_format((float) ($balance), 2) }}
                       </td>
                     </tr>
                   @endforeach
@@ -523,10 +523,10 @@
                 <tfoot>
                   <tr>
                     <th></th>
-                    <th>Order Qty: {{$purchase->quantity}}</th>
+                    <th>Order Qty: {{ number_format((float) ($purchase->quantity), 2) }}</th>
                     <th>Received: {{$sortedTransactions->where('type', 'receive')->sum('qty')}}</th>
                     <th>Returned: {{$sortedTransactions->where('type', 'return')->sum('qty')}}</th>
-                    <th>Remaining: {{$balance}}</th>
+                    <th>Remaining: {{ number_format((float) ($balance), 2) }}</th>
                   </tr>
                 </tfoot>
               </table>

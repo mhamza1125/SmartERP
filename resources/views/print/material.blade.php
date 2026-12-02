@@ -33,11 +33,11 @@
         </div>
         <div class="meta-field">
             <span class="meta-label">Current Stock</span>
-            <span class="meta-value">{{ number_format($currentStock ?? 0) }} {{ $material['uname'] ?? '' }}</span>
+            <span class="meta-value">{{ number_format($currentStock ?? 0, 2) }} {{ $material['uname'] ?? '' }}</span>
         </div>
         <div class="meta-field">
             <span class="meta-label">Opening Stock</span>
-            <span class="meta-value">{{ number_format($material['quantity'] ?? 0) }} {{ $material['uname'] ?? '' }}</span>
+            <span class="meta-value">{{ number_format($material['quantity'] ?? 0, 2) }} {{ $material['uname'] ?? '' }}</span>
         </div>
         <div class="meta-field">
             <span class="meta-label">Location</span>

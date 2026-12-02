@@ -126,7 +126,7 @@ class ProductCostRepository implements GlobalInterface
                 if ($productCost) {
                     $oldAmount = $productCost->amount;
                     $productCost->update($productCostItem);
-                    if (round((float) $oldAmount, 3) !== round((float) $amount, 3)) {
+                    if (round((float) $oldAmount, 2) !== round((float) $amount, 2)) {
                         $this->logWage($productCost, $oldAmount, $amount, ProductCostLog::ACTION_CHANGED);
                     }
                 } else {

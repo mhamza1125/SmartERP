@@ -59,7 +59,7 @@
                     @else
                       <tr><td><b>Month:</b> {{date("M Y", strtotime($issue['stock_date']))}}</td></tr>
                     @endif
-                    <tr><td><b>Total Wages:</b> {{ number_format($totalWages) }} Rupee</td></tr>
+                    <tr><td><b>Total Wages:</b> {{ number_format($totalWages, 2) }} Rupee</td></tr>
                   </tbody>
                 </table>
               </div>
@@ -97,8 +97,8 @@
                               @endif
                             @endforeach
                           </td>
-                          <td>{{$item->quantity}} {{$item->uname}}</td>
-                          <td>{{$item->total_wages}}</td>
+                          <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{$item->uname}}</td>
+                          <td>{{ number_format((float) ($item->total_wages), 2) }}</td>
                         </tr>
                       @endforeach
                     @endif

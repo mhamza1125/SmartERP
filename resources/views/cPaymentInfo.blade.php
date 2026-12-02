@@ -38,7 +38,7 @@
                           $amount = $transaction['credit'];
                       }
                     @endphp
-                    <tr><td><b>Amount:</b> {{ number_format($amount) }}</td></tr>
+                    <tr><td><b>Amount:</b> {{ number_format($amount, 2) }}</td></tr>
                     <tr><td><b>Amount in Words:</b> {{ numberToWordsWithCurrency($amount) }}</td></tr>
                     @if($transaction['description'])<tr><td><b>Detail:</b></td></tr>
                     <tr><td colspan="3">@php echo $transaction['description'] @endphp</td></tr>@endif

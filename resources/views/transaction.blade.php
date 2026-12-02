@@ -79,8 +79,8 @@
                             @if($info && $info->summary) <br><small class="text-muted">{{ $info->summary }}</small> @endif
                           </td>
                           <td>{{ $info->type ?? transactionLabel($item->transaction_type) }}</td>
-                          <td>{{isset($item->debit) ? number_format($item->debit) : ''}}</td>
-                          <td>{{isset($item->credit) ? number_format($item->credit) : ''}}</td>
+                          <td>{{isset($item->debit) ? number_format($item->debit, 2) : ''}}</td>
+                          <td>{{isset($item->credit) ? number_format($item->credit, 2) : ''}}</td>
                           <td>
                             @include('transactionViewButton')
                           </td>

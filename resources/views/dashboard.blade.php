@@ -2,7 +2,7 @@
 @section('content')
 @php
   $today = \Carbon\Carbon::today();
-  $qty = fn ($v) => rtrim(rtrim(number_format((float) $v, 2), '0'), '.');
+  $qty = fn ($v) => number_format((float) $v, 2);
   // Days until a due / required date: badge text + colour (overdue red, within 7 days orange)
   $dueBadge = function ($date) use ($today) {
       if (! $date) {
@@ -89,7 +89,7 @@
                 <div class="col-lg-6 col-md-6 col-sm-6 col-xs-6 pr-0 pt-3">
                   <div class="card-content">
                     <h5 class="font-15">Expense This Month</h5>
-                    <h2 class="mb-3 font-18">Rs. {{ number_format($expenseThisMonth) }}</h2>
+                    <h2 class="mb-3 font-18">Rs. {{ number_format($expenseThisMonth, 2) }}</h2>
                     <p class="mb-0"><span class="col-red">Current Month</span> <i class="fas fa-arrow-right text-muted small ml-1"></i></p>
                   </div>
                 </div>
@@ -292,7 +292,7 @@
                       <td>{{ $ptc->job_no ?? 'Default PTC' }}</td>
                       <td>{{ $ptc->article_no }} - {{ $ptc->product_name }}</td>
                       <td>{{ $ptc->size_name }}</td>
-                      <td>{{ $ptc->quantity }}</td>
+                      <td>{{ number_format((float) ($ptc->quantity), 2) }}</td>
                       <td><span class="badge badge-info">In Progress</span></td>
                       <td data-order="{{ $ptc->stock_date }}">{{ \Carbon\Carbon::parse($ptc->stock_date)->format('d-m-Y') }}</td>
                       <td>

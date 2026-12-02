@@ -5,7 +5,7 @@
 @php
   $showPerson = $showPerson ?? false;
   $showProduct = $showProduct ?? true;
-  $num = fn ($v) => $v === null ? null : rtrim(rtrim(number_format((float) $v, 2), '0'), '.');
+  $num = fn ($v) => $v === null ? null : number_format((float) $v, 2);
   $actionLabels = [
       'added' => ['Added', 'success'],
       'changed' => ['Changed', 'warning'],

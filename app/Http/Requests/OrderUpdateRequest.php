@@ -32,9 +32,9 @@ class OrderUpdateRequest extends FormRequest
             'product_stage_id' => 'required|array',
             'product_stage_id.*' => 'required|integer',
             'quantity' => 'required|array',
-            'quantity.*' => 'required|numeric|min:0.01',
+            'quantity.*' => 'required|numeric|min:0.01|decimal:0,2',
             'price' => 'required|array',
-            'price.*' => 'required|numeric|min:0',
+            'price.*' => 'required|numeric|min:0|decimal:0,2',
         ];
     }
 }

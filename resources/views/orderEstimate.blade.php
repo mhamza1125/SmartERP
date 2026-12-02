@@ -81,9 +81,9 @@
                                     <td>{{ $item->name }}</td>
                                     <td>{{ $item->vendor_no }} - {{ $item->fname }}</td>
                                     <td>{{ number_format($item->total_qty, 2) }}</td>
-                                    <td>{{ number_format($available) }}</td>
-                                    <td>{{ number_format($purchased) }}</td>
-                                    <td>{{ number_format(max($item->total_qty - $available, 0)) }}</td>
+                                    <td>{{ number_format($available, 2) }}</td>
+                                    <td>{{ number_format($purchased, 2) }}</td>
+                                    <td>{{ number_format(max($item->total_qty - $available, 0), 2) }}</td>
                                     <td>{{ $item->hname }}</td>
                                 </tr>
                                 @php $srNo++; @endphp
@@ -152,8 +152,8 @@
                               <td>{{ $item->name }}</td>
                               <td>{{ $item->size_name }}</td>
                               <td>{{ number_format($item->total_qty, 2) }}</td>
-                              <td>{{ number_format(max($available, 0)) }}</td>
-                              <td>{{ number_format(max($item->total_qty - $available, 0)) }}</td>
+                              <td>{{ number_format(max($available, 0), 2) }}</td>
+                              <td>{{ number_format(max($item->total_qty - $available, 0), 2) }}</td>
                               <td>{{ $item->hname }}</td>
                           </tr>
                           @php $srNo++; @endphp

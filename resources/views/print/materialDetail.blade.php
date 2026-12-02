@@ -53,16 +53,16 @@
                 <td>{{ $item->name ?? 'N/A' }}</td>
                 @if(isset($item->purchase_id) && !isset($item->return_material_id))
                     <td>Purchase</td>
-                    <td class="text-right">{{ $item->total_received ?? '0' }} {{ $item->uname ?? '' }}</td>
+                    <td class="text-right">{{ number_format((float) ($item->total_received ?? 0), 2) }} {{ $item->uname ?? '' }}</td>
                     <td></td>
                 @elseif(isset($item->purchase_id) && isset($item->return_material_id))
                     <td>Return</td>
-                    <td class="text-right">{{ $item->total_returned ?? '0' }} {{ $item->uname ?? '' }}</td>
+                    <td class="text-right">{{ number_format((float) ($item->total_returned ?? 0), 2) }} {{ $item->uname ?? '' }}</td>
                     <td></td>
                 @elseif(isset($item->stock_id))
                     <td>Issuance</td>
                     <td></td>
-                    <td class="text-right">{{ $item->quantity ?? '0' }} {{ $item->uname ?? '' }}</td>
+                    <td class="text-right">{{ number_format((float) ($item->quantity ?? 0), 2) }} {{ $item->uname ?? '' }}</td>
                 @else
                     <td>N/A</td>
                     <td></td>

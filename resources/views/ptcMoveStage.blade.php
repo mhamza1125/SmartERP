@@ -194,7 +194,7 @@
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="r_quantityProduct" placeholder="0" id="r_quantityProduct">
+                    <input type="number" step="0.01" min="0" class="form-control" name="r_quantityProduct" placeholder="0" id="r_quantityProduct">
                   </div>
                 </div>
                 <div class="col-md-2">
@@ -255,7 +255,7 @@
                                 <td>{{$loop->index + 1}}</td>
                                 <td>{{$item->article_no}} - Size {{$item->sname}}</td>
                                 <td>{{($item->name)? $item->name:$item->stage}}</td>
-                                <td>{{$item->quantity}} {{($item->uname)? $item->uname:$item->puname}}</td>
+                                <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{($item->uname)? $item->uname:$item->puname}}</td>
                                 <td>{{ $item->pqty != 0 ? bcdiv($item->quantity, $item->pqty, 1) : '0' }} Units</td>
                               </tr>
                             @endforeach
@@ -281,7 +281,7 @@
                                 <td>{{$loop->index + 1}}</td>
                                 <td>{{$item->article_no}} - Size {{$item->sname}}</td>
                                 <td>{{($item->name)? $item->name:$item->stage}}</td>
-                                <td>{{$item->total_quantity}} {{($item->uname)? $item->uname:$item->puname}}</td>
+                                <td>{{ number_format((float) ($item->total_quantity ?? 0), 2) }} {{($item->uname)? $item->uname:$item->puname}}</td>
                               </tr>
                             @endforeach
                           @endif
@@ -353,7 +353,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Quantity</label>
-                    <input type="number" min="0" class="form-control" name="quantityStage" id="quantityStage" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="quantityStage" id="quantityStage" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">

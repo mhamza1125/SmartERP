@@ -47,7 +47,7 @@
                         @endif
                       </td>
                       <td class="text-right">{{ $adjustment->lines }}</td>
-                      <td class="text-right">{{ rtrim(rtrim(number_format((float) $adjustment->quantity, 2), '0'), '.') }}</td>
+                      <td class="text-right">{{ number_format((float) $adjustment->quantity, 2) }}</td>
                       <td>{{ $adjustment->job_no ?? '-' }}</td>
                       <td>{{ \Illuminate\Support\Str::limit($adjustment->description, 60) }}</td>
                       <td>{{ $adjustment->user_name ?? '-' }}</td>

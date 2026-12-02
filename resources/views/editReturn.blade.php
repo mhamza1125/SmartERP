@@ -89,10 +89,10 @@
                             @endif
                             <input type="hidden" name="receive_material_id[]" value="{{$item->receive_material_id}}"></td>
                           <td>{{$item->hname}}</td>
-                          <td class="js-receive-qty">{{$item->quantity}}</td>
+                          <td class="js-receive-qty">{{ number_format((float) ($item->quantity ?? 0), 2) }}</td>
                           <td style="min-width: 200px">@include('returnFromStage', ['isMaterial' => $return['purchase_type'] == 'material', 'selectedStage' => $savedLine->stage_id ?? null, 'selectedRejected' => $savedLine->rejected_stage_id ?? null])</td>
                           <td>
-                            <input type="number" class="form-control ereturn-qty" name="quantity[]" value="{{$qty}}">
+                            <input type="number" step="0.01" class="form-control ereturn-qty" name="quantity[]" value="{{$qty}}">
                           </td>
                           <td><textarea class="form-control" name="remarks[]">{{ $savedLine->remarks ?? '' }}</textarea></td>
                         </tr>

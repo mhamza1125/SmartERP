@@ -61,7 +61,7 @@
         </div>
         <div class="meta-field">
             <span class="meta-label">Salary</span>
-            <span class="meta-value">{{ isset($employee['salary']) ? 'Rs. ' . number_format($employee['salary']) : 'N/A' }}</span>
+            <span class="meta-value">{{ isset($employee['salary']) ? 'Rs. ' . number_format($employee['salary'], 2) : 'N/A' }}</span>
         </div>
         <div class="meta-field">
             <span class="meta-label">City</span>

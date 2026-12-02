@@ -90,7 +90,7 @@
                               @endif
                             @endforeach
                           </td>
-                          <td>{{$item->quantity}} {{($item->uname)? $item->uname:$item->puname}}</td>
+                          <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{($item->uname)? $item->uname:$item->puname}}</td>
                         </tr>
                         @endif
                       @endforeach

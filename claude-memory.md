@@ -297,6 +297,13 @@ When receiving purchase items, the **approved qty** (not ordered/delivered qty) 
 - Display dates as DD-MM-YYYY with `formatDate($date, $default = '-')` / `formatDateTime()` (`app/helpers.php`); null/empty/0000-00-00 safe
 - Never format form values, date inputs, date pickers or stored dates — those stay `Y-m-d`
 
+## Decimal values (2026-12-02, owner request)
+- Prices, quantities and amounts take any value with up to 2 decimal places (10.37, not only .25 / .50) everywhere: forms, validation, storage, calculations, screens, prints, Excel
+- Storage: migration `2026_12_02_000001` makes the DOUBLE / DECIMAL(15,3) / BIGINT price, quantity and amount columns DECIMAL(15,2) (exact sums; values read as "10.00"). It stops without changing anything if a value has more than 2 decimals. Money columns (transactions, assets, payroll, freight) were already DECIMAL(x,2)
+- Deliberately NOT 2 decimals: `product_materials.quantity` / `igroup_items.quantity` (per-piece ratios, e.g. 1/12 box per piece, used with CEIL; inputs `step="0.0000000001"`); `stock_items.work_wages` (VARCHAR, "|"-separated wage rates, may be ''); counts (packing cartons / pieces per carton / pallets, box counts, pieces per box, ages, years, break hours / minutes); payroll days / hours keep their own trimmed display
+- PTC planned quantity lives in `stocks.description` as `[QTY:n]`; n may have decimals, read with `/\[QTY:(\d+(?:\.\d+)?)\]/`
+- `tests/Feature/DecimalValuesTest` guards the schema, the 2-decimal inputs and the purchase save / display
+
 ## Print System
 - 28 dedicated print routes; all return Blade views (no PDF generation)
 - Print views in `resources/views/print/` — self-contained with inline CSS

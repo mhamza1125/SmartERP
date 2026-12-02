@@ -97,7 +97,7 @@
                 <div class="col-md-4">
                   <div class="form-group">
                     <label>Quantity A</label>
-                    <input type="number" min="0" class="form-control" name="saquantity" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="saquantity" placeholder="0">
                   </div>
                 </div>
               </div>
@@ -118,13 +118,13 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Quantity B</label>
-                    <input type="number" min="0" class="form-control" name="sbquantity" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="sbquantity" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Price</label>
-                    <input type="number" min="0" class="form-control" name="price" placeholder="0">
+                    <input type="number" step="0.01" min="0" class="form-control" name="price" placeholder="0">
                   </div>
                 </div>
                 <div class="col-md-1">

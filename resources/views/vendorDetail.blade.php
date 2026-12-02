@@ -59,8 +59,8 @@
                         <td><b>Date From:</b> {{date("d-m-Y", strtotime($dfrom))}}</td>
                         <td><b>Date To:</b> {{date("d-m-Y", strtotime($dto))}}</td>
                       @endif
-                      <td><b>{{($balance > 0)? 'Payable':'Receiveable'}} Amount:</b> {{number_format(abs($balance))}}</td>
-                      {{-- <td><b>Payable Amount:</b> {{number_format($balance)}}</td> --}}
+                      <td><b>{{($balance > 0)? 'Payable':'Receiveable'}} Amount:</b> {{number_format(abs($balance), 2)}}</td>
+                      {{-- <td><b>Payable Amount:</b> {{number_format($balance, 2)}}</td> --}}
                     </tr>
                   </tbody>
                 </table>
@@ -89,9 +89,9 @@
                         <td>{{\Carbon\Carbon::parse($dfrom)->format('d-m-Y')}}</td>
                         <td>-</td>
                         <td>Opening Balance</td>
-                        <td>{{ $oBalance > 0 ? number_format(abs($oBalance)) : '' }}</td>
-                        <td>{{ $oBalance < 0 ? number_format(abs($oBalance)) : '' }}</td>
-                        <td>{{ number_format($oBalance) }}</td>
+                        <td>{{ $oBalance > 0 ? number_format(abs($oBalance), 2) : '' }}</td>
+                        <td>{{ $oBalance < 0 ? number_format(abs($oBalance), 2) : '' }}</td>
+                        <td>{{ number_format($oBalance, 2) }}</td>
                         <td></td>
                       </tr>
                     @endif
@@ -133,9 +133,9 @@
                           @endif
                         </td>
                         @php $sumDebit = ($sumDebit ?? 0) + $displayDebit; $sumCredit = ($sumCredit ?? 0) + $displayCredit; @endphp
-                        <td>{{ $displayDebit > 0 ? number_format($displayDebit) : '' }}</td>
-                        <td>{{ $displayCredit > 0 ? number_format($displayCredit) : '' }}</td>
-                        <td>{{number_format($balance)}}</td>
+                        <td>{{ $displayDebit > 0 ? number_format($displayDebit, 2) : '' }}</td>
+                        <td>{{ $displayCredit > 0 ? number_format($displayCredit, 2) : '' }}</td>
+                        <td>{{number_format($balance, 2)}}</td>
                         <td>
                           @if(isset($item->transaction_type))
                             @if($item->transaction_type == 'openingBalance')
@@ -169,9 +169,9 @@
                         <td>{{\Carbon\Carbon::parse($dto)->format('d-m-Y')}}</td>
                         <td>-</td>
                         <td>Closing Balance</td>
-                        <td>{{ $cBalance < 0 ? number_format(abs($cBalance)) : '' }}</td>
-                        <td>{{ $cBalance > 0 ? number_format(abs($cBalance)) : '' }}</td>
-                        <td>{{ $balance ? number_format($balance += $cBalance) : number_format($oBalance + $cBalance) }}</td>
+                        <td>{{ $cBalance < 0 ? number_format(abs($cBalance), 2) : '' }}</td>
+                        <td>{{ $cBalance > 0 ? number_format(abs($cBalance), 2) : '' }}</td>
+                        <td>{{ $balance ? number_format($balance += $cBalance, 2) : number_format($oBalance + $cBalance, 2) }}</td>
                         <td></td>
                       </tr>
                     @endif
@@ -179,8 +179,8 @@
                   <tfoot>
                     <tr class="font-weight-bold">
                       <th colspan="4" class="text-right">Total</th>
-                      <th>{{ number_format($sumDebit ?? 0) }}</th>
-                      <th>{{ number_format($sumCredit ?? 0) }}</th>
+                      <th>{{ number_format($sumDebit ?? 0, 2) }}</th>
+                      <th>{{ number_format($sumCredit ?? 0, 2) }}</th>
                       <th colspan="2"></th>
                     </tr>
                   </tfoot>
@@ -232,14 +232,14 @@
                         <td>{{ $detail['size_name'] }}</td>
                         <td>{{ $detail['stage_name'] }}</td>
                         <td>{{ $detail['quantity'] }}</td>
-                        <td>{{ number_format($detail['wages']) }}</td>
+                        <td>{{ number_format($detail['wages'], 2) }}</td>
                       </tr>
                     @endforeach
                   </tbody>
                   <tfoot>
                     <tr class="table-info">
                       <th colspan="5">Total Wages:</th>
-                      <th>{{ number_format($totalWages) }}</th>
+                      <th>{{ number_format($totalWages, 2) }}</th>
                     </tr>
                   </tfoot>
                 </table>

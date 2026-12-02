@@ -90,7 +90,7 @@
                         <td class="text-right">{{ number_format($item->lowest, 2) }}</td>
                         <td class="text-right">{{ number_format($item->highest, 2) }}</td>
                         <td class="text-right">{{ $item->orders }}</td>
-                        <td class="text-right">{{ number_format($item->quantity) }}</td>
+                        <td class="text-right">{{ number_format($item->quantity, 2) }}</td>
                       </tr>
                     @endforeach
                   </tbody>
@@ -130,7 +130,7 @@
                         <td>{{ $item->article_no ? $item->article_no.' - ' : '' }}{{ $item->product_name }}</td>
                         <td>{{ $item->size_name ?? '-' }}</td>
                         <td>{{ \App\Models\Order::STATUS_LABELS[$item->order_status] ?? '-' }}</td>
-                        <td class="text-right">{{ number_format($item->quantity) }}</td>
+                        <td class="text-right">{{ number_format($item->quantity, 2) }}</td>
                         <td class="text-right">{{ number_format($item->price, 2) }}</td>
                         <td class="text-right">{{ number_format($item->total, 2) }}</td>
                       </tr>

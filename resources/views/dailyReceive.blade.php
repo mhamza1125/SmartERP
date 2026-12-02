@@ -114,7 +114,7 @@
                             <td>{{$item->sname}}</td>
                           @endif
                           <td>{{$item->stname}}</td>
-                          <td>{{$item->stockIn}} {{$item->puname}}</td>
+                          <td>{{ number_format((float) ($item->stockIn ?? 0), 2) }} {{$item->puname}}</td>
                         </tr>
                       @php $product_id = $item->product_id; $size = $item->sname @endphp
                       @endforeach
