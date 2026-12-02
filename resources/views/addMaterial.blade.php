@@ -14,7 +14,7 @@
             </div>
           </div>
           <div class="card-body">
-            <form action="{{ route('material.store') }}" method="POST" class="needs-validation" novalidate="">
+            <form action="{{ route('material.store') }}" method="POST" class="needs-validation" novalidate="" enctype="multipart/form-data">
               @csrf
               <div class="row">
                 <div class="col-md-4">
