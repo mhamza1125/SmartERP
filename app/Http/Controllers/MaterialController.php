@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\StockBatchException;
 use App\Models\User;
 use App\Http\Requests\MaterialRequest;
 use App\Models\Material;
@@ -15,6 +16,7 @@ use App\Repositories\PurchaseItemRepository;
 use App\Repositories\StockItemRepository;
 use App\Repositories\VendorRepository;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class MaterialController extends Controller
 {
@@ -73,17 +75,12 @@ class MaterialController extends Controller
     {
         $this->authorize('create', Material::class);
         $validatedData = $request->validated();
-        $getId = $this->materialRepository->store($validatedData);
-        $stockItem = [ // Opening Stock
-            'stock_id' => '1',
-            'product_type_id' => '0',
-            'material_id' => $getId,
-            'quantity' => $request->input('quantity'),
-            'stage_id' => '0',
-            'work_logs' => '0',
-            'work_wages' => '0',
-        ];
-        $this->stockItemRepository->store($stockItem);
+        $getId = DB::transaction(function () use ($validatedData) {
+            $getId = $this->materialRepository->store($validatedData);
+            $this->stockItemRepository->setMaterialOpeningStock($getId, (float) $validatedData['quantity']);
+
+            return $getId;
+        });
         if ($request->hasFile('image')) {
             foreach ($request->file('image') as $file) {
                 $this->storeImage($file, 'material', 'materials', $getId);
@@ -197,20 +194,21 @@ class MaterialController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(MaterialRequest $request, $id)
     {
         $this->authorize('edit', Material::class);
-        $getId = $this->materialRepository->updateFromForm($id, $request->input());
-        $stockItem = [ // Opening Stock
-            'stock_id' => '1',
-            'product_type_id' => '0',
-            'material_id' => $id,
-            'quantity' => $request->input('quantity'),
-            'stage_id' => '0',
-            'work_logs' => '0',
-            'work_wages' => '0',
-        ];
-        $this->stockItemRepository->updateStock($id, $stockItem);
+
+        try {
+            $getId = DB::transaction(function () use ($request, $id) {
+                $getId = $this->materialRepository->updateFromForm($id, $request->input());
+                // Opening Stock: lowering it is refused once that stock was used (D3)
+                $this->stockItemRepository->setMaterialOpeningStock((int) $id, (float) $request->validated('quantity'));
+
+                return $getId;
+            });
+        } catch (StockBatchException $e) {
+            return redirect()->back()->with(['fails' => $e->getMessage()])->withInput();
+        }
         if ($request->hasFile('image')) {
             foreach ($request->file('image') as $file) {
                 $this->storeImage($file, 'material', 'materials', $getId);

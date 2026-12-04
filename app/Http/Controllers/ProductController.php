@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\StockBatchException;
 use App\Models\Product;
 use App\Models\PartyPrice;
 use App\Models\Purchase;
@@ -113,40 +114,9 @@ class ProductController extends Controller
             $productTypeIds[] = $productTypeId;
         }
 
-        // Create size and stage-specific opening stock entries
-        $openingStockSizeIds = $request->input('opening_stock_size_id', []);
-        $openingStockStageIds = $request->input('opening_stock_stage_id', []);
-        $openingStockQuantities = $request->input('opening_stock_quantity', []);
+        // Opening stock: one line per size and stage (a new product has none yet)
+        $this->stockItemRepository->syncProductOpeningStock($getId, $request->openingStock());
 
-        if (!empty($openingStockSizeIds) && !empty($openingStockStageIds) && !empty($openingStockQuantities)) {
-            // Create a mapping of size_id to product_type_id
-            $sizeToProductTypeMap = [];
-            foreach ($productTypeIds as $productTypeId) {
-                $productType = DB::table('product_types')->where('product_type_id', $productTypeId)->first();
-                if ($productType) {
-                    $sizeToProductTypeMap[$productType->size_id] = $productTypeId;
-                }
-            }
-
-            foreach ($openingStockSizeIds as $index => $sizeId) {
-                $stageId = $openingStockStageIds[$index] ?? null;
-                $quantity = $openingStockQuantities[$index] ?? 0;
-                $productTypeId = $sizeToProductTypeMap[$sizeId] ?? null;
-
-                if ($sizeId && $stageId && $quantity > 0 && $productTypeId) {
-                    $stockItem = [
-                        'stock_id' => $this->getOpeningStockId(),
-                        'product_type_id' => $productTypeId,
-                        'material_id' => '0',
-                        'quantity' => $quantity,
-                        'stage_id' => $stageId,
-                        'work_logs' => '0',
-                        'work_wages' => '0',
-                    ];
-                    $this->stockItemRepository->store($stockItem);
-                }
-            }
-        }
         // Store product components (other products used in manufacturing)
         $componentProductTypeIds = $request->input('component_product_type_id', []);
         $componentQuantities = $request->input('component_quantity', []);
@@ -346,33 +316,39 @@ class ProductController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(ProductRequest $request, $id)
     {
         $this->authorize('edit', Product::class);
-        $materialIds = $request->input('material_id');
-        $this->productMaterialRepository->updateMaterial($id, $materialIds);
-        $materialIds = $materialIds ? implode('|', $materialIds) : '0';
-        $stageIds = $request->input('stage_ids');
-        $stageIds = $stageIds ? implode('|', $stageIds) : '0';
-        $request->merge(['material_id' => $materialIds, 'stage_ids' => $stageIds]);
-        $getId = $this->productRepository->update($id, $request->input());
-        $sizes = $request->input('size_id');
-        $this->productTypeRepository->update($getId, $sizes);
 
-        // Update stage-specific opening stock
-        $this->updateStageSpecificOpeningStock($getId, $request);
+        try {
+            $getId = DB::transaction(function () use ($request, $id) {
+                $materialIds = $request->input('material_id');
+                $this->productMaterialRepository->updateMaterial($id, $materialIds);
+                $materialIds = $materialIds ? implode('|', $materialIds) : '0';
+                $stageIds = $request->input('stage_ids');
+                $stageIds = $stageIds ? implode('|', $stageIds) : '0';
+                $request->merge(['material_id' => $materialIds, 'stage_ids' => $stageIds]);
+                $getId = $this->productRepository->update($id, $request->input());
+                $this->productTypeRepository->update($getId, $request->input('size_id'));
 
-        // Update product components for all product types (sizes)
-        $componentProductTypeIds = $request->input('component_product_type_id', []);
-        $componentQuantities = $request->input('component_quantity', []);
-        $productTypeIds = $this->productTypeRepository->active($getId)->pluck('product_type_id');
+                // Opening stock = the rows on the form (changed rows updated, removed rows deleted)
+                $this->stockItemRepository->syncProductOpeningStock($getId, $request->openingStock());
 
-        foreach ($productTypeIds as $productTypeId) {
-            $this->productMaterialRepository->updateProductComponents(
-                $productTypeId,
-                $componentProductTypeIds,
-                $componentQuantities
-            );
+                // Update product components for all product types (sizes)
+                $componentProductTypeIds = $request->input('component_product_type_id', []);
+                $componentQuantities = $request->input('component_quantity', []);
+                foreach ($this->productTypeRepository->active($getId)->pluck('product_type_id') as $productTypeId) {
+                    $this->productMaterialRepository->updateProductComponents(
+                        $productTypeId,
+                        $componentProductTypeIds,
+                        $componentQuantities
+                    );
+                }
+
+                return $getId;
+            });
+        } catch (StockBatchException $e) {
+            return redirect()->back()->with(['fails' => $e->getMessage()])->withInput();
         }
 
         if ($request->hasFile('image')) {
@@ -388,89 +364,6 @@ class ProductController extends Controller
         }
 
         return redirect()->route('product.show', $id)->with('success', 'Record Updated Successfully');
-    }
-
-    private function updateStageSpecificOpeningStock($productId, $request)
-    {
-        // Delete existing opening stock entries for this product
-        $productTypeIds = $this->productTypeRepository->active($productId)->pluck('product_type_id');
-
-        foreach ($productTypeIds as $productTypeId) {
-            $this->stockItemRepository->deleteOpeningStock($productTypeId);
-        }
-
-        // Create new size and stage-specific opening stock entries
-        $openingStockSizeIds = $request->input('opening_stock_size_id', []);
-        $openingStockStageIds = $request->input('opening_stock_stage_id', []);
-        $openingStockQuantities = $request->input('opening_stock_quantity', []);
-
-        if (!empty($openingStockSizeIds) && !empty($openingStockStageIds) && !empty($openingStockQuantities)) {
-            // Create a mapping of size_id to product_type_id
-            $sizeToProductTypeMap = [];
-            foreach ($productTypeIds as $productTypeId) {
-                $productType = DB::table('product_types')->where('product_type_id', $productTypeId)->first();
-                if ($productType) {
-                    $sizeToProductTypeMap[$productType->size_id] = $productTypeId;
-                }
-            }
-
-            foreach ($openingStockSizeIds as $index => $sizeId) {
-                $stageId = $openingStockStageIds[$index] ?? null;
-                $quantity = $openingStockQuantities[$index] ?? 0;
-                $productTypeId = $sizeToProductTypeMap[$sizeId] ?? null;
-
-                if ($sizeId && $stageId && $quantity > 0 && $productTypeId) {
-                    $stockItem = [
-                        'stock_id' => $this->getOpeningStockId(),
-                        'product_type_id' => $productTypeId,
-                        'material_id' => '0',
-                        'quantity' => $quantity,
-                        'stage_id' => $stageId,
-                        'work_logs' => '0',
-                        'work_wages' => '0',
-                    ];
-                    $this->stockItemRepository->store($stockItem);
-                }
-            }
-        }
-    }
-
-
-    /**
-     * Returns the stock_id to use for opening stock entries.
-     *
-     * Prefers the canonical stock_id=1 record for backward compatibility with
-     * existing data.  If that record is missing (e.g., after a DB reset or
-     * migration to a fresh environment) a dedicated "opening stock" master
-     * record is created instead, preventing silent foreign-key orphans.
-     */
-    private function getOpeningStockId(): int
-    {
-        $existing = DB::table('stocks')->where('stock_id', 1)->first();
-        if ($existing) {
-            return 1;
-        }
-
-        // No record at id=1 – find or create the canonical opening-stock record
-        $openingStock = DB::table('stocks')
-            ->where('stock_no', 'OPENING-STOCK')
-            ->where('table_name', 'opening_stock')
-            ->first();
-
-        if ($openingStock) {
-            return $openingStock->stock_id;
-        }
-
-        return DB::table('stocks')->insertGetId([
-            'stock_no'     => 'OPENING-STOCK',
-            'table_name'   => 'opening_stock',
-            'stock_type'   => 1,
-            'stock_date'   => now()->format('Y-m-d'),
-            'stock_status' => 1,
-            'description'  => 'Master Opening Stock Record',
-            'created_at'   => now(),
-            'updated_at'   => now(),
-        ]);
     }
 
     /**

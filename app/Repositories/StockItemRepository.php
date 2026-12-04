@@ -901,18 +901,131 @@ class StockItemRepository implements GlobalInterface
         }
     }
 
-    public function updateStock($id, array $data)
-    {
-        $stock = StockItem::where('stock_id', '1')
-            ->where('material_id', $id)
-            ->first();
-        if ($stock) {
-            $stock->update($data);
-        } else {
-            $data['created_by'] = auth()->id();
-            $store = StockItem::create($data);
+    /** stocks row 1 holds every opening stock line (products and materials). */
+    public const OPENING_STOCK_ID = 1;
 
-            return $store->stock_item_id;
+    /**
+     * Sets a material's opening stock (one line on stocks row 1). Lowering it is refused when the
+     * material would go below 0 (D3: part of it was already used). Run inside the save's transaction.
+     *
+     * @throws \App\Exceptions\StockBatchException
+     */
+    public function setMaterialOpeningStock(int $materialId, float $quantity): void
+    {
+        $this->lockMaterials([$materialId]);
+        $lines = StockItem::where('stock_id', self::OPENING_STOCK_ID)
+            ->where('material_id', $materialId)
+            ->orderBy('stock_item_id')
+            ->lockForUpdate()
+            ->get();
+
+        $this->assertOpeningRemovalSafe($this->removalPerLine($lines, $quantity));
+
+        $keeper = $lines->shift();
+        if ($keeper) {
+            $keeper->update(['quantity' => $quantity]);
+        } else {
+            StockItem::create([
+                'stock_id' => self::OPENING_STOCK_ID, 'product_type_id' => 0, 'material_id' => $materialId,
+                'quantity' => $quantity, 'stage_id' => 0, 'work_logs' => '0', 'work_wages' => '0',
+                'created_by' => auth()->id(),
+            ]);
+        }
+        // Older data may hold a second line for the same material: the form shows only one
+        $lines->each->delete();
+    }
+
+    /**
+     * Makes a product's opening stock (stocks row 1) exactly the rows of the form: one line per
+     * size and stage. A line whose quantity changed is updated in place, a line no longer on
+     * the form is deleted (also on a size that is no longer ticked), a new row adds a line.
+     * Lowering or removing is refused when that stock was already used (D3).
+     * Run inside the save's transaction.
+     *
+     * @param  array<string, float>  $rows  "size_id|stage_id" => quantity (> 0), one per size and stage
+     *                                      (ProductRequest::openingStock()); sizes must be ticked on the product
+     *
+     * @throws \App\Exceptions\StockBatchException
+     */
+    public function syncProductOpeningStock(int $productId, array $rows): void
+    {
+        $productTypes = DB::table('product_types')->where('product_id', $productId)
+            ->orderBy('product_type_id')->lockForUpdate()->get(['product_type_id', 'size_id', 'product_type_status']);
+        $types = $productTypes->pluck('product_type_id')->all();
+        $typeBySize = $productTypes->where('product_type_status', 1)->pluck('product_type_id', 'size_id');
+
+        $wanted = [];   // "product_type_id|stage_id" => quantity
+        foreach ($rows as $key => $quantity) {
+            [$sizeId, $stageId] = array_map('intval', explode('|', $key));
+            if ($quantity > 0 && isset($typeBySize[$sizeId])) {
+                $wanted[$typeBySize[$sizeId].'|'.$stageId] = round((float) $quantity, 2);
+            }
+        }
+        $existing = $types === [] ? collect() : StockItem::where('stock_id', self::OPENING_STOCK_ID)
+            ->where('material_id', 0)
+            ->whereIn('product_type_id', $types)
+            ->orderBy('stock_item_id')
+            ->lockForUpdate()
+            ->get()
+            ->groupBy(fn ($line) => (int) $line->product_type_id.'|'.(int) $line->stage_id);
+
+        $removals = [];
+        foreach ($existing as $key => $lines) {
+            $removals += $this->removalPerLine($lines, (float) ($wanted[$key] ?? 0));
+        }
+        $this->assertOpeningRemovalSafe($removals);
+
+        foreach ($existing as $key => $lines) {
+            $keeper = isset($wanted[$key]) ? $lines->shift() : null;
+            $keeper?->update(['quantity' => $wanted[$key]]);
+            $lines->each->delete();
+        }
+        foreach ($wanted as $key => $quantity) {
+            if (! $existing->has($key)) {
+                [$productTypeId, $stageId] = array_map('intval', explode('|', $key));
+                StockItem::create([
+                    'stock_id' => self::OPENING_STOCK_ID, 'product_type_id' => $productTypeId, 'material_id' => 0,
+                    'quantity' => $quantity, 'stage_id' => $stageId, 'work_logs' => '0', 'work_wages' => '0',
+                    'created_by' => auth()->id(),
+                ]);
+            }
+        }
+    }
+
+    /**
+     * How much each opening line loses when the lines together go down to $newTotal: the later
+     * (duplicate) lines first, then the first line, which is the one kept.
+     *
+     * @return array<int, float> stock_item_id => quantity removed
+     */
+    private function removalPerLine(\Illuminate\Support\Collection $lines, float $newTotal): array
+    {
+        $toRemove = round((float) $lines->sum('quantity') - $newTotal, 2);
+        $removals = [];
+        foreach ($lines->reverse() as $line) {
+            if ($toRemove <= self::QTY_EPSILON) {
+                break;
+            }
+            $removed = min((float) $line->quantity, $toRemove);
+            $removals[(int) $line->stock_item_id] = $removed;
+            $toRemove = round($toRemove - $removed, 2);
+        }
+
+        return $removals;
+    }
+
+    /**
+     * @param  array<int, float>  $removals  stock_item_id => quantity removed
+     *
+     * @throws \App\Exceptions\StockBatchException
+     */
+    private function assertOpeningRemovalSafe(array $removals): void
+    {
+        $shortfalls = $removals === [] ? [] : $this->stockInRemovalShortfalls([], [], [], $removals);
+        if ($shortfalls !== []) {
+            throw new \App\Exceptions\StockBatchException(
+                'Opening stock cannot be lowered or removed: it was already used. '.implode('; ', $shortfalls).'.'
+            );
         }
     }
 
@@ -1059,15 +1172,6 @@ class StockItemRepository implements GlobalInterface
             ->get();
     }
 
-    public function deleteOpeningStock($productTypeId)
-    {
-        // Delete opening stock entries for a specific product type
-        return StockItem::where('product_type_id', $productTypeId)
-            ->where('stock_id', '1') // Opening stock
-            ->where('material_id', '0')
-            ->delete();
-    }
-
     /**
      * Stock that would fall below zero if these stock-ins were removed (deleting a receiving,
      * a delivery return, a purchase receipt...). Checks the same figures the stock pages show:
@@ -1077,38 +1181,45 @@ class StockItemRepository implements GlobalInterface
      * @param  array<int>  $receiveMaterialIds  purchase receipt lines being deleted (or lowered, see below)
      * @param  array<int, float>  $receiptQuantities  receive_material_id => approved quantity being removed when a line is
      *                                                 only lowered; lines not listed lose all they still hold (approved - returned)
+     * @param  array<int, float>  $lineQuantities  stock_item_id => quantity removed from that stock-in line (a line
+     *                                              lowered or deleted on its own, e.g. opening stock)
      * @return array<int, string>  one message per shortfall; empty = safe
      */
-    public function stockInRemovalShortfalls(array $stockIds, array $receiveMaterialIds = [], array $receiptQuantities = []): array
+    public function stockInRemovalShortfalls(array $stockIds, array $receiveMaterialIds = [], array $receiptQuantities = [], array $lineQuantities = []): array
     {
         $materials = [];   // material_id => qty removed
         $products = [];    // "pt|stage" => qty removed
         $batches = [];     // "batch|stage" => qty removed
 
-        if ($stockIds) {
+        if ($stockIds || $lineQuantities) {
             $lines = DB::table('stock_items')
                 ->join('stocks', 'stocks.stock_id', '=', 'stock_items.stock_id')
-                ->whereIn('stock_items.stock_id', $stockIds)
+                ->where(fn ($q) => $q->whereIn('stock_items.stock_id', $stockIds)
+                    ->orWhereIn('stock_items.stock_item_id', array_keys($lineQuantities)))
                 ->where('stocks.stock_type', 1)
                 ->where('stock_items.ptc_virtual', 0)
                 ->select('stock_items.stock_item_id', 'stock_items.product_type_id', 'stock_items.material_id', 'stock_items.component_product_type_id', 'stock_items.stage_id', 'stock_items.quantity')
                 ->get();
+            // Share of each line removed (1 = all of it), to scale its batch allocations
+            $share = [];
             foreach ($lines as $line) {
+                $removed = (float) ($lineQuantities[$line->stock_item_id] ?? $line->quantity);
+                $share[$line->stock_item_id] = (float) $line->quantity > 0 ? min(1, $removed / (float) $line->quantity) : 0;
                 if ((int) $line->material_id === 0 || $line->component_product_type_id !== null) {
                     $key = ($line->component_product_type_id ?? $line->product_type_id).'|'.(int) $line->stage_id;
-                    $products[$key] = ($products[$key] ?? 0) + (float) $line->quantity;
+                    $products[$key] = ($products[$key] ?? 0) + $removed;
                 } else {
-                    $materials[$line->material_id] = ($materials[$line->material_id] ?? 0) + (float) $line->quantity;
+                    $materials[$line->material_id] = ($materials[$line->material_id] ?? 0) + $removed;
                 }
             }
             $allocations = DB::table('stock_item_batches')
                 ->join('stock_items', 'stock_items.stock_item_id', '=', 'stock_item_batches.stock_item_id')
                 ->whereIn('stock_item_batches.stock_item_id', $lines->pluck('stock_item_id'))
-                ->select('stock_item_batches.batch_id', 'stock_items.stage_id', 'stock_item_batches.quantity')
+                ->select('stock_item_batches.stock_item_id', 'stock_item_batches.batch_id', 'stock_items.stage_id', 'stock_item_batches.quantity')
                 ->get();
             foreach ($allocations as $allocation) {
                 $key = $allocation->batch_id.'|'.(int) $allocation->stage_id;
-                $batches[$key] = ($batches[$key] ?? 0) + (float) $allocation->quantity;
+                $batches[$key] = ($batches[$key] ?? 0) + (float) $allocation->quantity * $share[$allocation->stock_item_id];
             }
         }
 

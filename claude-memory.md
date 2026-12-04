@@ -215,6 +215,12 @@ Additional domain-specific methods are added per repository beyond these five.
 - Both new tables are excluded from the receivings list and the stock document delete flow; product ledger / batch history label them
 - NOTE 2026-11-22: on smarterp_erp `stock:backfill-batches --check` reports 24 product/stage totals where batches are 0 (older purchase receipts without batch_id). Decreases / returns from another stage / deliveries are refused for those (batch stock 0). Plain `stock:backfill-batches` does nothing once batches exist; only `--fresh` rebuilds (drops manual reservations / splits) - reported to the user, not fixed
 
+### Opening stock (fixed 2026-12-04)
+- All opening lines live on stocks row 1 (`StockItemRepository::OPENING_STOCK_ID`). Product: one line per size + stage (`material_id` 0); material: one line per material
+- Saves go through `StockItemRepository::syncProductOpeningStock($productId, $request->openingStock())` / `setMaterialOpeningStock()`, inside the save's transaction: changed lines updated in place, rows gone from the form deleted (also on a size no longer ticked), older duplicate lines merged; lowering / removing below what was already used is refused (D3, `StockBatchException` -> `fails` flash) via `stockInRemovalShortfalls(..., $lineQuantities)`
+- `ProductRequest` (store AND update) refuses a size + stage listed twice (they used to add up: "Stage 1 -> Stage 2" gave 200 at Stage 2), a size or stage not ticked, and half-filled rows; the add / edit forms also check duplicates on submit. `MaterialRequest` validates the opening `quantity` (Edit Material used a plain Request)
+- Live data 2026-12-04: 2 opening lines sit on unticked sizes (stock_item 512 product 302, 557 product 304); their Edit Product page now refuses to save until the row is removed or the size re-ticked (owner to decide)
+
 ### Stock Status Constants (on `Stock` model)
 ```
 STATUS_NOT_RECEIVED       = 0

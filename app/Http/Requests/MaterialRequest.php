@@ -29,6 +29,7 @@ class MaterialRequest extends FormRequest
             'unit_id' => 'required',
             'name' => 'required|max:255',
             'location' => '',
+            'quantity' => 'required|numeric|min:0|decimal:0,2', // Opening Stock
             'description' => '',
             'image' => 'nullable|array',
             'image.*' => Uploads::imageRules(),

@@ -452,6 +452,30 @@ $(document).ready(function() {
         $(this).closest('.opening-stock-row').remove();
     });
 
+    // A size + stage may be listed once: each row is saved as its own stock line, so a
+    // repeated size + stage would add up (the server refuses it too)
+    $('#opening-stock-container').closest('form').on('submit', function(e) {
+        var seen = {}, duplicate = null;
+        $('#opening-stock-container .opening-stock-row').each(function(i) {
+            var size = $(this).find('select[name="opening_stock_size_id[]"]');
+            var stage = $(this).find('select[name="opening_stock_stage_id[]"]');
+            if (!size.val() || !stage.val()) { return; }
+            var key = size.val() + '|' + stage.val();
+            if (seen[key] !== undefined) {
+                duplicate = 'Opening stock row ' + (i + 1) + ': ' + size.find('option:selected').text() + ' / '
+                    + stage.find('option:selected').text() + ' is already on row ' + seen[key]
+                    + '. Enter its quantity on one row only.';
+                return false;
+            }
+            seen[key] = i + 1;
+        });
+        if (duplicate) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            alert(duplicate);
+        }
+    });
+
     // Update available sizes and stages when selections change
     function updateOpeningStockOptions() {
         var selectedSizes = $('#size_id').val() || [];
