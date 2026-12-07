@@ -18,13 +18,17 @@ use Illuminate\Validation\ValidationException;
  *   hourly wage            = gross / employee's total days / employee's hours per day
  *   hours per day          = the employee's department Work In to Work Out (Settings > Heads >
  *                            Departments); Settings > Company hours when the department has none
- *   salary for days        = gross x (actual working days + paid leaves) / employee's total days
+ *   salary for days        = gross x (actual working days + paid leaves + paid holidays) / employee's total days
+ *   paid holidays          = company holidays in the month, not Sundays (HR / Payroll > Work Holidays,
+ *                            WorkHolidayRepository::paidHolidayDays); always worked out from the calendar
+ *                            on save, never taken from the form. They stay inside the total days, so the
+ *                            daily rate does not change and the holiday is paid like a worked day
  *   overtime rate          = hourly wage x overtime multiplier (Settings > Company)
  *   late deduction         = late hours x hourly wage x late multiplier
  *
  * Each employee has their own total days (default: the header's). The salary is divided by it,
  * so changing one row's total days changes that employee's daily and hourly rate
- * (absent = own total - worked - paid leaves). Paid leaves are recorded and paid, never deducted.
+ * (absent = own total - worked - paid leaves - paid holidays). Paid leaves are recorded and paid, never deducted.
  *   remaining fixed advance = fixed advance - fixed advance deduction
  *   total salary           = salary for days + overtime - late deduction - temporary advance - fixed advance deduction
  *
@@ -108,6 +112,7 @@ class PayrollRepository implements GlobalInterface
             $monthLabel = Carbon::createFromFormat('Y-m', $data['month'])->format('F Y');
             $employees = Employee::whereIn('employee_id', array_keys($data['employees']))->get()->keyBy('employee_id');
             $hours = $this->hoursPerDay($employees);
+            $holidayDays = app(WorkHolidayRepository::class)->paidHolidayDays($data['month']);
             $errors = [];
 
             foreach ($data['employees'] as $employeeId => $input) {
@@ -120,6 +125,9 @@ class PayrollRepository implements GlobalInterface
                 $input['fixed_advance'] = $this->openFixedLoan((int) $employeeId);
                 // Hours per day always come from the department, never from the form
                 $input['hours_per_day'] = $hours[$employeeId]['hours'];
+                // Paid holidays always come from Work Holidays (the month's own days), never from the form
+                $ownDays = ($input['total_working_days'] ?? '') === '' ? (float) $data['total_working_days'] : (float) $input['total_working_days'];
+                $input['paid_holidays'] = min($holidayDays, max(0, $ownDays));
                 // Without department hours there is no hourly wage, so overtime / late time cannot be paid / deducted
                 if (! $input['hours_per_day'] && ((float) ($input['overtime_hours'] ?? 0) > 0 || (float) ($input['late_hours'] ?? 0) > 0)) {
                     $errors["employees.{$employeeId}.overtime_hours"] = "{$employee->name}: the department has no Work In / Work Out times, so overtime"
@@ -225,6 +233,7 @@ class PayrollRepository implements GlobalInterface
      * One employee's salary breakdown.
      *
      * @param  array  $input  total_working_days (own, default the header's), actual_working_days, paid_leaves,
+     *                        paid_holidays (the month's company holidays, see WorkHolidayRepository),
      *                        hours_per_day (the department's, see hoursPerDay()), overtime_hours, late_hours,
      *                        temp_advance, fixed_advance, fixed_advance_deduction
      * @param  array  $period  total_working_days, overtime_multiplier, late_multiplier
@@ -239,9 +248,10 @@ class PayrollRepository implements GlobalInterface
         $totalDays = $ownTotalDays > 0 ? $ownTotalDays : $headerDays;
         $actualDays = (float) ($input['actual_working_days'] ?? $ownTotalDays);
         $paidLeaves = (float) ($input['paid_leaves'] ?? 0);
+        $paidHolidays = (float) ($input['paid_holidays'] ?? 0);
         $hourly = $totalDays > 0 && $hoursPerDay > 0 ? $gross / $totalDays / $hoursPerDay : 0;
 
-        $salaryForDays = $totalDays > 0 ? $gross * ($actualDays + $paidLeaves) / $totalDays : 0;
+        $salaryForDays = $totalDays > 0 ? $gross * ($actualDays + $paidLeaves + $paidHolidays) / $totalDays : 0;
         $overtimeHours = round((float) ($input['overtime_hours'] ?? 0), 2);
         $overtimeRate = $hourly * (float) $period['overtime_multiplier'];
         $lateHours = round((float) ($input['late_hours'] ?? 0), 2);
@@ -260,6 +270,7 @@ class PayrollRepository implements GlobalInterface
             'total_working_days' => $ownTotalDays,
             'actual_working_days' => $actualDays,
             'paid_leaves' => $paidLeaves,
+            'paid_holidays' => $paidHolidays,
             'hours_per_day' => $hoursPerDay > 0 ? $round($hoursPerDay) : null,
             'salary_for_days' => $salaryForDays,
             'overtime_hours' => $overtimeHours,
@@ -280,14 +291,15 @@ class PayrollRepository implements GlobalInterface
      * The payroll sheet for a month: every active salary employee (plus inactive ones already in
      * this month's saved payroll) with their saved values, or (new payroll / employee not in it)
      * defaults from the attendance machine (AttendanceRepository::monthTotals, the employee's
-     * department working hours): worked days = total days - absent days, overtime and late hours.
+     * department working hours): worked days = total days - absent days - paid holidays, overtime and
+     * late hours. Paid holidays = the month's company holidays (Work Holidays), never absent.
      * When the machine cannot be read, or has no punch at all in the month (not synced), worked
      * days stay at full attendance and the hours at 0. Advances: this month's temporary advances,
      * the open fixed loan and last month's instalment. Each row also carries the machine figures
      * (attendance) so a saved sheet can be compared. Leaves and advances are never read from the
      * machine.
      *
-     * @return array{payroll: ?Payroll, period: array, rows: Collection, attendance: array{totals: array, warnings: array, error: ?string}}
+     * @return array{payroll: ?Payroll, period: array, rows: Collection, attendance: array{totals: array, warnings: array, error: ?string}, holidays: array<string, string>}
      */
     public function sheet(string $month): array
     {
@@ -301,8 +313,10 @@ class PayrollRepository implements GlobalInterface
         $attendance = app(AttendanceRepository::class)->monthTotals($employees, $month);
         $headerDays = (float) ($period['total_working_days'] ?? $this->defaultWorkingDays($month));
         $hours = $this->hoursPerDay($employees);
+        $holidays = app(WorkHolidayRepository::class)->monthHolidays($month);
+        $holidayDays = count($holidays);
 
-        $rows = $employees->map(function ($employee) use ($month, $items, $ownDeductions, $previous, $attendance, $headerDays, $hours) {
+        $rows = $employees->map(function ($employee) use ($month, $items, $ownDeductions, $previous, $attendance, $headerDays, $hours, $holidayDays) {
             $saved = $items->get($employee->employee_id);
             // Machine figures only when the machine has punches for the month (else not synced yet)
             $machine = $attendance['synced'] ? ($attendance['totals'][$employee->employee_id] ?? null) : null;
@@ -314,10 +328,14 @@ class PayrollRepository implements GlobalInterface
                 'included' => $saved !== null || ! $items->count(),
                 // Own total days: saved, else the header's (filled in by the sheet)
                 'total_working_days' => $saved?->total_working_days,
-                // Worked days: saved, else total days - absent days on the machine, else full (sheet)
+                // Worked days: saved, else total days - absent days on the machine - paid holidays,
+                // else full attendance minus paid holidays (sheet)
                 'actual_working_days' => $saved?->actual_working_days
-                    ?? ($machine ? max(0, $headerDays - $machine['absent_days']) : null),
+                    ?? ($machine ? max(0, $headerDays - $machine['absent_days'] - $holidayDays) : null),
                 'paid_leaves' => (float) ($saved->paid_leaves ?? 0),
+                // Paid holidays of the month now (a re-save uses them); saved_paid_holidays = the saved line's
+                'paid_holidays' => $holidayDays,
+                'saved_paid_holidays' => $saved ? (float) $saved->paid_holidays : null,
                 // Hours per day from the department now (a re-save recalculates with them);
                 // saved_hours_per_day = what the saved line was calculated with
                 'hours_per_day' => $hours[$employee->employee_id],
@@ -332,7 +350,7 @@ class PayrollRepository implements GlobalInterface
             ];
         });
 
-        return ['payroll' => $payroll, 'period' => $period ?? array_merge(['total_working_days' => $headerDays], $this->settings()), 'rows' => $rows, 'attendance' => $attendance];
+        return ['payroll' => $payroll, 'period' => $period ?? array_merge(['total_working_days' => $headerDays], $this->settings()), 'rows' => $rows, 'attendance' => $attendance, 'holidays' => $holidays];
     }
 
     /** A saved payroll's items with employee details, in sheet order. */

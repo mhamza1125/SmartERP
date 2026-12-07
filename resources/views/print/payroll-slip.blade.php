@@ -44,7 +44,10 @@
         @if((float) $item->paid_leaves > 0)
         <div class="slip-line"><span>Paid Leaves</span><span class="val">{{ $num($item->paid_leaves) }}</span></div>
         @endif
-        <div class="slip-line"><span>Absent Days</span><span class="val">{{ $num(max(0, $item->total_working_days - $item->actual_working_days - $item->paid_leaves)) }}</span></div>
+        @if((float) $item->paid_holidays > 0)
+        <div class="slip-line"><span>Paid Holidays</span><span class="val">{{ $num($item->paid_holidays) }}</span></div>
+        @endif
+        <div class="slip-line"><span>Absent Days</span><span class="val">{{ $num(max(0, $item->total_working_days - $item->actual_working_days - $item->paid_leaves - (float) $item->paid_holidays)) }}</span></div>
         <div class="slip-line"><span>Overtime Hours</span><span class="val">{{ number_format((float) $item->overtime_hours, 2) }}</span></div>
         <div class="slip-line"><span>Late Time</span><span class="val">{{ $lateTime }}</span></div>
     </div>

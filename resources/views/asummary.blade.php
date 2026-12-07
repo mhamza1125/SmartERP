@@ -39,7 +39,7 @@
                     <tr>
                       <th colspan="2"></th>
                       <th colspan="2"><b>Date From:</b> {{ formatDate($dfrom) }}</th>
-                      <th colspan="5"><b>Date To:</b> {{ formatDate($dto) }}</th>
+                      <th colspan="6"><b>Date To:</b> {{ formatDate($dto) }}</th>
                     </tr>
                   @endif
                   <tr>
@@ -51,6 +51,7 @@
                     <th class="text-right">Late (Hours)</th>
                     <th class="text-right">Overtime (Hours)</th>
                     <th>Absents</th>
+                    <th title="Company holidays (HR / Payroll > Work Holidays): paid, not absent">Paid Holidays</th>
                     <th>Single Attendance</th>
                   </tr>
                 </thead>
@@ -69,6 +70,7 @@
                       <td class="text-right">{{ $data['TOTAL_LATE'] }}</td>
                       <td class="text-right">{{ $data['TOTAL_OVERTIME'] }}</td>
                       <td>{{ $data['TOTAL_ABSENTS'] }}</td>
+                      <td>{{ $data['TOTAL_HOLIDAYS'] }}</td>
                       <td>{{ $data['TOTAL_SINGLE_ATTENDANCE'] }}</td>
                     </tr>
                   @endforeach
@@ -83,6 +85,7 @@
                     <th class="text-right">Late (Hours)</th>
                     <th class="text-right">Overtime (Hours)</th>
                     <th>Absents</th>
+                    <th title="Company holidays (HR / Payroll > Work Holidays): paid, not absent">Paid Holidays</th>
                     <th>Single Attendance</th>
                   </tr>
                 </tfoot>

@@ -100,7 +100,7 @@
                 never entered by hand. A department without times has no hourly wage, so its employees get no overtime /
                 late deduction (shown in red). Each employee's Total days
                 can be changed and the salary is divided by that row's days;
-                paid Leaves are not deducted. Overtime and late time are in hours. Defaults come from
+                paid Leaves and company Holidays (Work Holidays, filled in automatically) are not deducted. Overtime and late time are in hours. Defaults come from
                 @if(auth()->user()->can('access', App\Models\Settings::class))<a href="{{ route('company') }}">Settings &gt; Company</a>@endif. Temporary advances and the open fixed loan are filled in
                 from the employee's Give Loan entries. The Loan amount is read-only (it always comes from those records);
                 every other value can be changed.
@@ -121,7 +121,7 @@
               @else
                 <div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between">
                   <span>
-                    <strong>Attendance:</strong> worked days (total days minus absents), overtime and late hours for {{ $monthLabel }}
+                    <strong>Attendance:</strong> worked days (total days minus absents and paid holidays), overtime and late hours for {{ $monthLabel }}
                     come from the attendance machine{{ $attendance['until'] < \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->endOfMonth()->toDateString() ? ' (machine data up to ' . formatDate($attendance['until']) . '; later days count as worked)' : '' }},
                     using each employee's department working hours. Absent = a working day without any punch; a day with a single punch counts as worked.
                     @if($payroll) Saved values are kept; the machine figure is shown under each box. @endif
@@ -137,6 +137,16 @@
                 @endif
               @endif
 
+              {{-- Company holidays of this month (HR / Payroll > Work Holidays): paid, never absent --}}
+              @if($holidays)
+                <div class="alert alert-light border">
+                  <strong>Paid holidays in {{ $monthLabel }}: {{ count($holidays) }} day{{ count($holidays) == 1 ? '' : 's' }}</strong>
+                  ({{ collect($holidays)->map(fn ($name, $date) => \Carbon\Carbon::parse($date)->format('d M') . ' ' . $name)->implode(', ') }}).
+                  They are part of the total days and paid like worked days, so they are not counted as worked or absent.
+                  @can('access', App\Models\Attendance::class)<a href="{{ route('holiday.index') }}">Work Holidays</a>@endcan
+                </div>
+              @endif
+
               <div class="table-responsive">
                 <table class="table table-sm table-hover payroll-table" id="employeeTable">
                   <thead>
@@ -144,7 +154,7 @@
                       <th rowspan="2"><input type="checkbox" id="selectAll" title="Select all"></th>
                       <th rowspan="2">Employee</th>
                       <th rowspan="2" class="num">Gross Salary</th>
-                      <th colspan="4" class="group">Attendance (days)</th>
+                      <th colspan="5" class="group">Attendance (days)</th>
                       <th rowspan="2" class="num">Salary for Days</th>
                       <th colspan="3" class="group">Overtime</th>
                       <th colspan="2" class="group">Late</th>
@@ -156,6 +166,7 @@
                       <th class="num">Total</th>
                       <th class="num">Worked</th>
                       <th class="num" title="Paid leaves: recorded, not deducted from salary">Leaves</th>
+                      <th class="num" title="Company holidays this month (Work Holidays): paid, not deducted">Holidays</th>
                       <th class="num">Absent</th>
                       <th class="num">Hours</th>
                       <th class="num">Rate/Hr</th>
@@ -175,7 +186,7 @@
                         $field = fn ($name, $default) => old("employees.{$id}.{$name}", $default);
                         $checked = $oldIds !== null ? in_array((string) $id, array_map('strval', $oldIds), true) : $row->included;
                       @endphp
-                      <tr class="payroll-row" data-gross="{{ (float) $row->employee->salary }}" data-hours="{{ $row->hours_per_day['hours'] ?? 0 }}">
+                      <tr class="payroll-row" data-gross="{{ (float) $row->employee->salary }}" data-hours="{{ $row->hours_per_day['hours'] ?? 0 }}" data-holidays="{{ $row->paid_holidays }}">
                         <td><input type="checkbox" name="employee_ids[]" value="{{ $id }}" class="employee-checkbox" {{ $checked ? 'checked' : '' }}></td>
                         <td class="text-nowrap">
                           <strong>{{ $row->employee->name }}</strong>
@@ -206,6 +217,10 @@
                             @endif
                           @endif</td>
                         <td><input type="number" step="0.01" min="0" max="31" class="form-control form-control-sm js-input" data-field="leaves" name="employees[{{ $id }}][paid_leaves]" value="{{ $field('paid_leaves', $num($row->paid_leaves)) }}" title="Paid leave days (not deducted)"></td>
+                        <td class="num"><span class="js-holidays"></span>
+                          @if($row->saved_paid_holidays !== null && abs($row->saved_paid_holidays - $row->paid_holidays) > 0.001)
+                            <small class="d-block text-danger text-nowrap" title="This line was saved with {{ $num($row->saved_paid_holidays) }} paid holidays; the holidays of the month have changed since. Saving again pays {{ $num($row->paid_holidays) }}.">saved {{ $num($row->saved_paid_holidays) }}</small>
+                          @endif</td>
                         <td class="num js-absent"></td>
                         <td class="num js-salary-days"></td>
                         <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="ot" name="employees[{{ $id }}][overtime_hours]" value="{{ $field('overtime_hours', $num($row->overtime_hours)) }}" @if($row->attendance) data-machine="{{ $row->attendance['overtime_hours'] }}" @endif>
@@ -223,12 +238,12 @@
                         <td class="num js-net font-weight-bold"></td>
                       </tr>
                     @empty
-                      <tr><td colspan="18" class="text-center text-muted">No active salary employees found.</td></tr>
+                      <tr><td colspan="19" class="text-center text-muted">No active salary employees found.</td></tr>
                     @endforelse
                   </tbody>
                   <tfoot>
                     <tr>
-                      <th colspan="7" class="text-right">Selected employees total</th>
+                      <th colspan="8" class="text-right">Selected employees total</th>
                       <th class="num" id="sumSalaryDays"></th>
                       <th></th><th></th>
                       <th class="num" id="sumOvertime"></th>
@@ -268,6 +283,11 @@
     var money = function (value) { return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     var round2 = function (value) { return Math.round(value * 100) / 100; };
     var period = function (id) { return parseFloat(document.getElementById(id).value) || 0; };
+    // Paid holidays of a row: the month's company holidays, at most the employee's own total days
+    var holidaysOf = function (row) {
+      var own = parseFloat(row.querySelector('[data-field="total"]').value) || 0;
+      return Math.min(parseFloat(row.dataset.holidays) || 0, Math.max(0, own));
+    };
 
     function recalc() {
       var totalDays = period('total_working_days');
@@ -276,20 +296,21 @@
 
       document.querySelectorAll('.payroll-row').forEach(function (row) {
         var input = function (field) { var el = row.querySelector('[data-field="' + field + '"]'); return parseFloat(el.value) || 0; };
-        // The employee's own total days default to the header's; worked days default to them
+        // The employee's own total days default to the header's; worked days default to them minus paid holidays
         var ownInput = row.querySelector('[data-field="total"]');
         if (ownInput.value === '') ownInput.value = totalDays;
         var actualInput = row.querySelector('[data-field="actual"]');
-        if (actualInput.value === '') actualInput.value = ownInput.value;
+        if (actualInput.value === '') actualInput.value = round2(Math.max(0, (parseFloat(ownInput.value) || 0) - holidaysOf(row)));
         var gross = parseFloat(row.dataset.gross) || 0;
         var hoursPerDay = parseFloat(row.dataset.hours) || 0; // the department's Work In to Work Out minus break (0 = none set)
         var ownDays = input('total');
         var actual = input('actual');
         var leaves = input('leaves');
-        // Rate from this employee's own total days (header's when blank/0); worked days + paid leaves are paid at that rate
+        var holidays = holidaysOf(row); // company holidays of the month, paid (server: Work Holidays)
+        // Rate from this employee's own total days (header's when blank/0); worked days + paid leaves + paid holidays are paid at that rate
         var rateDays = ownDays > 0 ? ownDays : totalDays;
         var hourly = rateDays > 0 && hoursPerDay > 0 ? gross / rateDays / hoursPerDay : 0;
-        var salaryDays = round2(rateDays > 0 ? gross * (actual + leaves) / rateDays : 0);
+        var salaryDays = round2(rateDays > 0 ? gross * (actual + leaves + holidays) / rateDays : 0);
         var otRate = hourly * otMultiplier;
         var otAmount = round2(round2(input('ot')) * otRate);
         var lateAmount = round2(round2(input('late')) * hourly * lateMultiplier);
@@ -297,10 +318,12 @@
         var instalment = Math.min(input('instalment'), loan);
         var net = round2(salaryDays + otAmount - lateAmount - input('temp') - instalment);
 
+        row.querySelector('.js-holidays').textContent = round2(holidays);
         var absent = row.querySelector('.js-absent');
-        absent.textContent = round2(Math.max(0, ownDays - actual - leaves));
-        absent.classList.toggle('text-danger', actual + leaves > ownDays + 0.001);
-        absent.title = actual + leaves > ownDays + 0.001 ? 'Worked days plus leaves are more than the total days' : '';
+        var tooMany = actual + leaves + holidays > ownDays + 0.001;
+        absent.textContent = round2(Math.max(0, ownDays - actual - leaves - holidays));
+        absent.classList.toggle('text-danger', tooMany);
+        absent.title = tooMany ? 'Worked days plus leaves plus holidays are more than the total days' : '';
         row.querySelector('.js-salary-days').textContent = money(salaryDays);
         row.querySelector('.js-ot-rate').textContent = money(round2(otRate));
         row.querySelector('.js-ot-amount').textContent = money(otAmount);
@@ -347,8 +370,11 @@
         var own = row.querySelector('[data-field="total"]');
         var actual = row.querySelector('[data-field="actual"]');
         var absent = parseFloat(actual.dataset.absent) || 0;
+        var holidays = parseFloat(row.dataset.holidays) || 0;
         if ((parseFloat(own.value) || 0) !== lastTotal) return;
-        if ((parseFloat(actual.value) || 0) === Math.max(0, lastTotal - absent)) actual.value = Math.max(0, total - absent);
+        if ((parseFloat(actual.value) || 0) === round2(Math.max(0, lastTotal - absent - Math.min(holidays, lastTotal)))) {
+          actual.value = round2(Math.max(0, total - absent - Math.min(holidays, total)));
+        }
         own.value = total;
       });
       lastTotal = total;
@@ -359,7 +385,7 @@
       document.querySelectorAll('.employee-checkbox').forEach(function (cb) { cb.checked = on; });
       recalc();
     });
-    // Saved sheet: replace worked days (own total - absents), overtime and late hours with the machine figures
+    // Saved sheet: replace worked days (own total - absents - paid holidays), overtime and late hours with the machine figures
     var useAttendance = document.getElementById('useAttendance');
     if (useAttendance) {
       useAttendance.addEventListener('click', function () {
@@ -367,8 +393,9 @@
           el.value = el.dataset.machine;
         });
         document.querySelectorAll('[data-field="actual"][data-absent]').forEach(function (el) {
-          var own = parseFloat(el.closest('.payroll-row').querySelector('[data-field="total"]').value) || 0;
-          el.value = Math.round(Math.max(0, own - (parseFloat(el.dataset.absent) || 0)) * 100) / 100;
+          var row = el.closest('.payroll-row');
+          var own = parseFloat(row.querySelector('[data-field="total"]').value) || 0;
+          el.value = round2(Math.max(0, own - (parseFloat(el.dataset.absent) || 0) - holidaysOf(row)));
         });
         recalc();
       });

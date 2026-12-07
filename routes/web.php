@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\LiabilityController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\WorkHolidayController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BankController;
 use App\Http\Controllers\CategoryController;
@@ -86,6 +87,12 @@ Route::get('/attendance', [AttendanceController::class, 'index'])->name('attenda
 Route::post('/attendance', [AttendanceController::class, 'index'])->name('attendance.filter');
 Route::get('/asummary', [AttendanceController::class, 'asummary'])->name('attendance.summary');
 Route::post('/asummary', [AttendanceController::class, 'asummary'])->name('attendance.summary');
+// Work Holidays (company-wide paid holidays; attendance + payroll read them)
+Route::get('/work-holidays', [WorkHolidayController::class, 'index'])->name('holiday.index');
+Route::post('/work-holidays', [WorkHolidayController::class, 'store'])->name('holiday.store');
+Route::put('/work-holidays/{id}', [WorkHolidayController::class, 'update'])->name('holiday.update');
+Route::get('/work-holidays/{id}/delete-check', [WorkHolidayController::class, 'deleteCheck'])->name('holiday.deleteCheck');
+Route::delete('/work-holidays/{id}', [WorkHolidayController::class, 'destroy'])->name('holiday.destroy');
 // Head
 Route::get('/head', [HeadController::class, 'index'])->name('head');
 Route::get('/headType', [HeadController::class, 'headType'])->name('head.headType');

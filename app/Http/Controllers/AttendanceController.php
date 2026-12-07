@@ -95,6 +95,7 @@ class AttendanceController extends Controller
                     'TOTAL_LATE_MINUTES' => 0,
                     'TOTAL_OVERTIME_MINUTES' => 0,
                     'TOTAL_ABSENTS' => 0,
+                    'TOTAL_HOLIDAYS' => 0,
                     'TOTAL_SINGLE_ATTENDANCE' => 0,
                 ];
             }
@@ -103,6 +104,9 @@ class AttendanceController extends Controller
                 $summary[$key]['TOTAL_ABSENTS']++;
             } elseif ($row['DETAIL'] === 'Single Attendance') {
                 $summary[$key]['TOTAL_SINGLE_ATTENDANCE']++;
+            } elseif ($row['DETAIL'] === 'Holiday') {
+                // Company holidays (Work Holidays), paid; Sundays are not counted
+                $summary[$key]['TOTAL_HOLIDAYS']++;
             }
 
             $summary[$key]['TOTAL_LATE_MINUTES'] += (int) ($row['LATE_VALUE'] ?? 0);

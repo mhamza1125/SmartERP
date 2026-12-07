@@ -80,7 +80,7 @@
                               <td>{{ $index++ }}</td>
                               {{-- <td>{{ $row['USERID'] }}</td> --}}
                               @if($selectedEmployee == 'All Employees')
-                                @if($holiday == '1') <td>Holiday</td>
+                                @if($holiday == '1') <td>{{ $row['DETAIL'] === 'Holiday' ? 'Company holiday' : 'Holiday' }}</td>
                                 @else <td>{{ $row['ENO'] }} - {{ $row['NAME'] }}</td>@endif
                               @endif
                               <td data-order="{{ $row['DATE'] }}">{{ formatDate($row['DATE']) }}</td>
@@ -95,8 +95,8 @@
                               </td>
                               <td class="text-right">{{ $row['OVERTIME'] }}</td>
                               <td>
-                                <span style="color: {{ $row['DETAIL'] == 'Absent' || $row['DETAIL'] == 'Single Attendance' ? '#FC544B' : '#54CA68' }}">
-                                  {{ $row['DETAIL'] }}
+                                <span style="color: {{ $row['DETAIL'] == 'Absent' || $row['DETAIL'] == 'Single Attendance' ? '#FC544B' : ($row['DETAIL'] == 'Holiday' ? '#3ABAF4' : '#54CA68') }}">
+                                  {{ $row['DETAIL'] }}{{ ! empty($row['HOLIDAY_NAME']) ? ' - ' . $row['HOLIDAY_NAME'] : '' }}
                                 </span>
                               </td>
                             </tr>

@@ -211,6 +211,7 @@ class PayrollController extends Controller
             'period' => $sheet['period'],
             'rows' => $sheet['rows'],
             'attendance' => $sheet['attendance'],
+            'holidays' => $sheet['holidays'],
             'bank' => $this->bankRepository->self(),
         ];
     }

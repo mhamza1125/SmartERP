@@ -3,7 +3,7 @@
 @php
   $monthLabel = \Carbon\Carbon::createFromFormat('Y-m', $payroll->month)->format('F Y');
   $num = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
-  // Absent = the employee's own total days - worked days - paid leaves
+  // Absent = the employee's own total days - worked days - paid leaves - paid holidays
 @endphp
 <section class="section">
   <div class="section-body">
@@ -44,7 +44,7 @@
                   <tr>
                     <th rowspan="2">Employee</th>
                     <th rowspan="2" class="num">Gross Salary</th>
-                    <th colspan="4" class="group">Attendance (days)</th>
+                    <th colspan="5" class="group">Attendance (days)</th>
                     <th rowspan="2" class="num">Salary for Days</th>
                     <th colspan="3" class="group">Overtime</th>
                     <th colspan="2" class="group">Late</th>
@@ -57,6 +57,7 @@
                     <th class="num">Total</th>
                     <th class="num">Worked</th>
                     <th class="num" title="Paid leaves (not deducted)">Leaves</th>
+                    <th class="num" title="Company holidays (Work Holidays), paid">Holidays</th>
                     <th class="num">Absent</th>
                     <th class="num">Hours</th>
                     <th class="num">Rate/Hr</th>
@@ -80,7 +81,8 @@
                       <td class="num">{{ $num($item->total_working_days) }}</td>
                       <td class="num">{{ $num($item->actual_working_days) }}</td>
                       <td class="num">{{ $num($item->paid_leaves) }}</td>
-                      <td class="num">{{ $num(max(0, $item->total_working_days - $item->actual_working_days - $item->paid_leaves)) }}</td>
+                      <td class="num">{{ $num($item->paid_holidays) }}</td>
+                      <td class="num">{{ $num(max(0, $item->total_working_days - $item->actual_working_days - $item->paid_leaves - (float) $item->paid_holidays)) }}</td>
                       <td class="num">{{ number_format($item->salary_for_days, 2) }}</td>
                       <td class="num">{{ number_format((float) $item->overtime_hours, 2) }}</td>
                       <td class="num">{{ number_format($item->overtime_rate, 2) }}</td>
@@ -104,13 +106,13 @@
                       </td>
                     </tr>
                   @empty
-                    <tr><td colspan="18" class="text-center text-muted">No employees in this payroll.</td></tr>
+                    <tr><td colspan="19" class="text-center text-muted">No employees in this payroll.</td></tr>
                   @endforelse
                 </tbody>
                 @if($items->isNotEmpty())
                   <tfoot>
                     <tr>
-                      <th class="text-right" colspan="6">Total</th>
+                      <th class="text-right" colspan="7">Total</th>
                       <th class="num">{{ number_format($items->sum('salary_for_days'), 2) }}</th>
                       <th colspan="2"></th>
                       <th class="num">{{ number_format($items->sum('overtime_amount'), 2) }}</th>

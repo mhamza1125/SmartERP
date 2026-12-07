@@ -263,6 +263,7 @@
                 @can('access', App\Models\Attendance::class)
                   <li><a class="nav-link" href="{{ route('attendance') }}">Attendance</a></li>
                   <li><a class="nav-link" href="{{ route('attendance.summary') }}">Salary Calculation</a></li>
+                  <li><a class="nav-link" href="{{ route('holiday.index') }}">Work Holidays</a></li>
                 @endcan
               </ul>
             </li>

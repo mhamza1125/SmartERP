@@ -43,6 +43,7 @@
             <th>Total Working Days</th>
             <th>Actual Working Days</th>
             <th>Paid Leaves</th>
+            <th>Paid Holidays</th>
             <th>Absent Days</th>
             <th>Salary for Working Days</th>
             <th>Overtime Hours</th>
@@ -67,7 +68,8 @@
                 <td class="num">{{ $num($item->total_working_days) }}</td>
                 <td class="num">{{ $num($item->actual_working_days) }}</td>
                 <td class="num">{{ $num($item->paid_leaves) }}</td>
-                <td class="num">{{ $num(max(0, $item->total_working_days - $item->actual_working_days - $item->paid_leaves)) }}</td>
+                <td class="num">{{ $num($item->paid_holidays) }}</td>
+                <td class="num">{{ $num(max(0, $item->total_working_days - $item->actual_working_days - $item->paid_leaves - (float) $item->paid_holidays)) }}</td>
                 <td class="num">{{ number_format($item->salary_for_days, 2) }}</td>
                 <td class="num">{{ number_format((float) $item->overtime_hours, 2) }}</td>
                 <td class="num">{{ number_format($item->overtime_rate, 2) }}</td>
@@ -86,7 +88,7 @@
         <tr>
             <td colspan="3" class="text-right">Total</td>
             <td class="num">{{ number_format($items->sum('gross_salary'), 2) }}</td>
-            <td colspan="4"></td>
+            <td colspan="5"></td>
             <td class="num">{{ number_format($items->sum('salary_for_days'), 2) }}</td>
             <td colspan="2"></td>
             <td class="num">{{ number_format($items->sum('overtime_amount'), 2) }}</td>

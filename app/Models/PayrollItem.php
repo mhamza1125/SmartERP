@@ -26,6 +26,7 @@ class PayrollItem extends Model
         'late_minutes',
         'late_hours',
         'paid_leaves',
+        'paid_holidays',
         'hours_per_day',
         'late_deduction',
         'temp_advance',

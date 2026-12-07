@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Bank;
+use App\Repositories\WorkHolidayRepository;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -59,15 +60,22 @@ class PayrollRequest extends FormRequest
             }
 
             $headerDays = (float) $this->input('total_working_days');
+            // Company holidays of the month (Work Holidays), paid on top of worked days and leaves
+            $month = (string) $this->input('month');
+            $holidayDays = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)
+                ? app(WorkHolidayRepository::class)->paidHolidayDays($month) : 0;
             foreach ((array) $this->input('employee_ids', []) as $employeeId) {
                 $row = $this->input("employees.{$employeeId}", []);
                 if (($row['actual_working_days'] ?? '') === '' || ! isset($row['actual_working_days'])) {
                     $validator->errors()->add("employees.{$employeeId}.actual_working_days", 'Enter the actual working days of every selected employee.');
                 }
-                // The employee's own total days (default: the header's) bound worked days + paid leaves
+                // The employee's own total days (default: the header's) bound worked days + paid leaves + paid holidays
                 $ownDays = ($row['total_working_days'] ?? '') === '' ? $headerDays : (float) $row['total_working_days'];
-                if ((float) ($row['actual_working_days'] ?? 0) + (float) ($row['paid_leaves'] ?? 0) > $ownDays + 0.001) {
-                    $validator->errors()->add("employees.{$employeeId}.actual_working_days", 'Worked days plus paid leaves cannot be more than the employee\'s total days ('.$ownDays.').');
+                $holidays = min($holidayDays, max(0, $ownDays));
+                if ((float) ($row['actual_working_days'] ?? 0) + (float) ($row['paid_leaves'] ?? 0) + $holidays > $ownDays + 0.001) {
+                    $validator->errors()->add("employees.{$employeeId}.actual_working_days", $holidays > 0
+                        ? 'Worked days plus paid leaves plus the '.$holidays.' paid holiday(s) cannot be more than the employee\'s total days ('.$ownDays.'). Holidays are paid separately: do not count them as worked days.'
+                        : 'Worked days plus paid leaves cannot be more than the employee\'s total days ('.$ownDays.').');
                 }
                 if ((float) ($row['fixed_advance_deduction'] ?? 0) > (float) ($row['fixed_advance'] ?? 0)) {
                     $validator->errors()->add("employees.{$employeeId}.fixed_advance_deduction", 'Fixed advance deduction cannot be more than the fixed advance.');

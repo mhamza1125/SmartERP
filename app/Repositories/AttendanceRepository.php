@@ -278,7 +278,7 @@ class AttendanceRepository implements GlobalInterface
      * A month's attendance per employee from the machine, for the payroll sheet (dailyAttendance
      * rules, each employee's department working hours):
      *   late_hours / overtime_hours  (2 decimals)
-     *   absent_days   working days (not Sunday) without any punch
+     *   absent_days   working days (not Sunday, not a company holiday) without any punch
      *   single_days   days with only one punch (counted as worked, shown for checking)
      *   punched_days  days with at least one punch
      * Only days up to today and up to the machine's last punch (its last download) are counted, so
@@ -349,7 +349,8 @@ class AttendanceRepository implements GlobalInterface
      * Departments); none for a department without them (warning). Late time = check-in after the
      * start PLUS check-out before the end (leaving early is late time too, user decision 2026-11-22);
      * overtime = check-out after the end (an end at or before the start is the next day).
-     * Sundays are the only non-working days.
+     * Non-working days: Sundays and the company holidays (HR / Payroll > Work Holidays,
+     * WorkHolidayRepository). They are never absent; punches on them are not counted (as on Sundays).
      * Both only on days with a check-in and a check-out (existing rule for late time).
      */
     private function processAttendanceData(array $punches, $employees, string $dfrom, string $dto, array &$warnings): array
@@ -358,6 +359,7 @@ class AttendanceRepository implements GlobalInterface
         $dateRange = $this->getDateRange($dfrom, $dto);
         $gap = (int) config('attendance.duplicate_punch_seconds', 120);
         $departmentHours = $this->departmentHours();
+        $holidays = app(WorkHolidayRepository::class)->holidaysBetween($dfrom, $dto);
 
         // [badge][date] => punches of that day, in time order
         $byDay = [];
@@ -370,6 +372,7 @@ class AttendanceRepository implements GlobalInterface
 
         foreach ($dateRange as $date) {
             $isSunday = $this->isSunday($date);
+            $holidayName = $holidays[$date] ?? null;
 
             foreach ($employees as $employee) {
                 $badge = $this->normalizeBadge($employee->attendance_id);
@@ -391,7 +394,13 @@ class AttendanceRepository implements GlobalInterface
                 ];
 
                 if ($isSunday) {
-                    $rows[] = $base + ['DETAIL' => 'Sunday', 'HOLIDAY' => '1'];
+                    $rows[] = $base + ['DETAIL' => 'Sunday', 'HOLIDAY' => '1', 'HOLIDAY_NAME' => $holidayName];
+
+                    continue;
+                }
+                if ($holidayName !== null) {
+                    // Company holiday: a paid day off for everyone, never absent
+                    $rows[] = $base + ['DETAIL' => 'Holiday', 'HOLIDAY' => '1', 'HOLIDAY_NAME' => $holidayName];
 
                     continue;
                 }
