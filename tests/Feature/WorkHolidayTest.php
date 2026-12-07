@@ -98,7 +98,8 @@ class WorkHolidayTest extends TestCase
         foreach (['2031-12', '2032-01'] as $month) {
             $row = collect(app(PayrollRepository::class)->sheet($month)['rows'])->firstWhere('employee.employee_id', $id);
             $this->assertSame(4, $row->paid_holidays, "{$month} shows its own 4 holidays");
-            $this->get(route('payroll.create', ['month' => $month]))->assertOk()->assertSee('Paid holidays in');
+            $this->get(route('payroll.create', ['month' => $month]))->assertOk()
+                ->assertSee('4 paid holidays this month')->assertSee('Annual closure (4)')->assertSee('Paid days')->assertSee('Do not add them to Worked');
 
             // Worked every other day (27 working days - 4 holidays): full salary, nothing deducted
             $this->post(route('payroll.store'), $this->sheet($month, 23))->assertSessionHasNoErrors();
@@ -121,6 +122,7 @@ class WorkHolidayTest extends TestCase
         // 27 worked + 4 holidays > 27 total days
         $this->post(route('payroll.store'), $this->sheet('2031-12', 27))
             ->assertSessionHasErrors("employees.{$this->employee->employee_id}.actual_working_days");
+        $this->assertStringContainsString('Worked can be at most 23', session('errors')->first("employees.{$this->employee->employee_id}.actual_working_days"));
     }
 
     public function test_payroll_without_holidays_is_unchanged(): void

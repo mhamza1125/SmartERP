@@ -73,9 +73,11 @@ class PayrollRequest extends FormRequest
                 $ownDays = ($row['total_working_days'] ?? '') === '' ? $headerDays : (float) $row['total_working_days'];
                 $holidays = min($holidayDays, max(0, $ownDays));
                 if ((float) ($row['actual_working_days'] ?? 0) + (float) ($row['paid_leaves'] ?? 0) + $holidays > $ownDays + 0.001) {
+                    $name = \App\Models\Employee::where('employee_id', $employeeId)->value('name') ?? 'Employee '.$employeeId;
+                    $maxWorked = max(0, round($ownDays - (float) ($row['paid_leaves'] ?? 0) - $holidays, 2));
                     $validator->errors()->add("employees.{$employeeId}.actual_working_days", $holidays > 0
-                        ? 'Worked days plus paid leaves plus the '.$holidays.' paid holiday(s) cannot be more than the employee\'s total days ('.$ownDays.'). Holidays are paid separately: do not count them as worked days.'
-                        : 'Worked days plus paid leaves cannot be more than the employee\'s total days ('.$ownDays.').');
+                        ? "{$name}: Worked can be at most {$maxWorked} ({$ownDays} total days - leaves - {$holidays} paid holidays). Holidays are paid automatically: do not add them to Worked."
+                        : "{$name}: Worked plus paid leaves cannot be more than the total days ({$ownDays}).");
                 }
                 if ((float) ($row['fixed_advance_deduction'] ?? 0) > (float) ($row['fixed_advance'] ?? 0)) {
                     $validator->errors()->add("employees.{$employeeId}.fixed_advance_deduction", 'Fixed advance deduction cannot be more than the fixed advance.');

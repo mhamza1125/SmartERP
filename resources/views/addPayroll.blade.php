@@ -66,6 +66,7 @@
                   <label>Total Working Days <span class="text-danger">*</span></label>
                   <input type="number" step="0.01" min="1" max="31" class="form-control js-period" name="total_working_days" id="total_working_days"
                          value="{{ old('total_working_days', $num($period['total_working_days'])) }}" required>
+                  <small class="form-text text-muted">Sundays left out; holidays stay in.</small>
                 </div>
                 <div class="form-group">
                   <label>Payment Date <span class="text-danger">*</span></label>
@@ -94,58 +95,69 @@
                   </select>
                 </div>
               </div>
-              <p class="text-muted small mb-3">
-                Hourly wage = gross salary / employee's Total days / hours per day. Hours per day are worked out from the
-                employee's department: Work In to Work Out minus the break (Settings &gt; Heads &gt; Departments); they are
-                never entered by hand. A department without times has no hourly wage, so its employees get no overtime /
-                late deduction (shown in red). Each employee's Total days
-                can be changed and the salary is divided by that row's days;
-                paid Leaves and company Holidays (Work Holidays, filled in automatically) are not deducted. Overtime and late time are in hours. Defaults come from
-                @if(auth()->user()->can('access', App\Models\Settings::class))<a href="{{ route('company') }}">Settings &gt; Company</a>@endif. Temporary advances and the open fixed loan are filled in
-                from the employee's Give Loan entries. The Loan amount is read-only (it always comes from those records);
-                every other value can be changed.
-              </p>
+              @php
+                $monthEnd = \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->endOfMonth()->toDateString();
+                // Holidays grouped by name, dates only in the tooltip: "Eid ul Fitr (3), Labour Day"
+                $holidayGroups = collect($holidays)->map(fn ($name, $date) => ['name' => $name, 'date' => $date])->groupBy('name');
+              @endphp
 
-              {{-- Worked days (absents), overtime and late hours from the attendance machine (department working hours) --}}
-              @if($attendance['error'])
-                <div class="alert alert-warning">
-                  Attendance could not be read from the machine: {{ $attendance['error'] }}
-                  Enter worked days, overtime and late hours by hand.
-                </div>
-              @elseif(! $attendance['synced'])
-                <div class="alert alert-warning">
-                  The attendance machine has no punches for {{ $monthLabel }}{{ $attendance['until'] < \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->endOfMonth()->toDateString() ? ' up to ' . formatDate($attendance['until']) : '' }}
-                  (not downloaded yet?), so worked days are set to full attendance and overtime / late hours to 0. Enter them by hand, or
-                  download the machine data and reload this page.
-                </div>
-              @else
-                <div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between">
-                  <span>
-                    <strong>Attendance:</strong> worked days (total days minus absents and paid holidays), overtime and late hours for {{ $monthLabel }}
-                    come from the attendance machine{{ $attendance['until'] < \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->endOfMonth()->toDateString() ? ' (machine data up to ' . formatDate($attendance['until']) . '; later days count as worked)' : '' }},
-                    using each employee's department working hours. Absent = a working day without any punch; a day with a single punch counts as worked.
-                    @if($payroll) Saved values are kept; the machine figure is shown under each box. @endif
-                  </span>
-                  @if($payroll)
-                    <button type="button" class="btn btn-sm btn-outline-primary mt-1" id="useAttendance">Use attendance figures</button>
+              {{-- One compact line per notice; the full explanation is behind "How is the salary calculated?" --}}
+              <div class="payroll-notes mb-3">
+                @if($attendance['error'])
+                  <div class="alert alert-warning py-2 mb-2">
+                    <strong>Attendance machine could not be read:</strong> {{ $attendance['error'] }} Enter worked days, overtime and late hours by hand.
+                  </div>
+                @elseif(! $attendance['synced'])
+                  <div class="alert alert-warning py-2 mb-2">
+                    <strong>No machine punches for {{ $monthLabel }} yet</strong> (not downloaded?): worked days are set to full attendance, overtime / late to 0.
+                    Download the machine data and reload, or enter them by hand.
+                  </div>
+                @else
+                  <div class="alert alert-light border py-2 mb-2 d-flex flex-wrap align-items-center justify-content-between">
+                    <span>
+                      <strong>Attendance:</strong> worked days, overtime and late hours are filled in from the machine{{ $attendance['until'] < $monthEnd ? ' (data up to ' . formatDate($attendance['until']) . ')' : '' }}.
+                      @if($payroll) Saved values are kept; the machine figure is under each box. @endif
+                    </span>
+                    @if($payroll)
+                      <button type="button" class="btn btn-sm btn-outline-primary" id="useAttendance">Use attendance figures</button>
+                    @endif
+                  </div>
+                  @if($attendance['warnings'])
+                    <div class="alert alert-light border small py-2 mb-2">
+                      @foreach($attendance['warnings'] as $warning)<div>{{ $warning }}</div>@endforeach
+                    </div>
                   @endif
-                </div>
-                @if($attendance['warnings'])
-                  <div class="alert alert-light border small">
-                    @foreach($attendance['warnings'] as $warning)<div>{{ $warning }}</div>@endforeach
+                @endif
+
+                {{-- Company holidays of this month (HR / Payroll > Work Holidays): paid automatically --}}
+                @if($holidays)
+                  <div class="alert alert-info py-2 mb-2">
+                    <strong>{{ count($holidays) }} paid holiday{{ count($holidays) == 1 ? '' : 's' }} this month:</strong>
+                    @foreach($holidayGroups as $name => $days)
+                      <span class="text-nowrap" title="{{ $days->map(fn ($d) => \Carbon\Carbon::parse($d['date'])->format('d M'))->implode(', ') }}">{{ $name }}{{ $days->count() > 1 ? ' (' . $days->count() . ')' : '' }}</span>{{ $loop->last ? '' : ',' }}
+                    @endforeach
+                    <div class="small mt-1">
+                      They are <strong>paid automatically</strong> in the Holidays column. <strong>Do not add them to Worked</strong>:
+                      check <strong>Paid days</strong> instead, e.g. 21 worked + {{ count($holidays) }} holidays = full salary.
+                      @can('access', App\Models\Attendance::class)<a href="{{ route('holiday.index') }}">Work Holidays</a>@endcan
+                    </div>
                   </div>
                 @endif
-              @endif
 
-              {{-- Company holidays of this month (HR / Payroll > Work Holidays): paid, never absent --}}
-              @if($holidays)
-                <div class="alert alert-light border">
-                  <strong>Paid holidays in {{ $monthLabel }}: {{ count($holidays) }} day{{ count($holidays) == 1 ? '' : 's' }}</strong>
-                  ({{ collect($holidays)->map(fn ($name, $date) => \Carbon\Carbon::parse($date)->format('d M') . ' ' . $name)->implode(', ') }}).
-                  They are part of the total days and paid like worked days, so they are not counted as worked or absent.
-                  @can('access', App\Models\Attendance::class)<a href="{{ route('holiday.index') }}">Work Holidays</a>@endcan
+                <button type="button" class="btn btn-sm btn-link px-0" data-toggle="collapse" data-target="#payrollHelp" aria-expanded="false" aria-controls="payrollHelp">
+                  <i class="fas fa-question-circle"></i> How is the salary calculated?
+                </button>
+                <div class="collapse" id="payrollHelp">
+                  <ul class="text-muted small mb-0 pl-3">
+                    <li><strong>Total</strong> = the month's working days (Sundays left out). Holidays stay inside it, so do not lower it for holidays.</li>
+                    <li><strong>Worked</strong> = days actually present. <strong>Paid days</strong> = Worked + Leaves + Holidays; at Paid = Total the employee gets the full gross salary.</li>
+                    <li><strong>Absent</strong> = Total - Paid days; only absent days are deducted. Leaves and holidays never are.</li>
+                    <li><strong>Overtime / Late</strong> are in hours, at gross / Total days / hours per day (the department's Work In to Work Out minus break, Settings &gt; Heads &gt; Departments). A department without times shows "No working hours" and gets no overtime / late.</li>
+                    <li>Machine figures: absent = a working day without any punch; a single punch counts as worked.</li>
+                    <li>Temp. Advance and Loan come from the employee's Give Loan entries (Loan is read-only). Overtime / late rates default from @if(auth()->user()->can('access', App\Models\Settings::class))<a href="{{ route('company') }}">Settings &gt; Company</a>@else Settings &gt; Company @endif.</li>
+                  </ul>
                 </div>
-              @endif
+              </div>
 
               <div class="table-responsive">
                 <table class="table table-sm table-hover payroll-table" id="employeeTable">
@@ -154,7 +166,7 @@
                       <th rowspan="2"><input type="checkbox" id="selectAll" title="Select all"></th>
                       <th rowspan="2">Employee</th>
                       <th rowspan="2" class="num">Gross Salary</th>
-                      <th colspan="5" class="group">Attendance (days)</th>
+                      <th colspan="6" class="group">Attendance (days)</th>
                       <th rowspan="2" class="num">Salary for Days</th>
                       <th colspan="3" class="group">Overtime</th>
                       <th colspan="2" class="group">Late</th>
@@ -164,10 +176,11 @@
                     </tr>
                     <tr>
                       <th class="num">Total</th>
-                      <th class="num">Worked</th>
+                      <th class="num" title="Days actually present. Do not include holidays or leaves: they are added in Paid days">Worked</th>
                       <th class="num" title="Paid leaves: recorded, not deducted from salary">Leaves</th>
                       <th class="num" title="Company holidays this month (Work Holidays): paid, not deducted">Holidays</th>
                       <th class="num">Absent</th>
+                      <th class="num" title="Worked + Leaves + Holidays, out of the employee's Total days. Full salary when they are equal">Paid days</th>
                       <th class="num">Hours</th>
                       <th class="num">Rate/Hr</th>
                       <th class="num">Amount</th>
@@ -215,13 +228,15 @@
                             @else
                               <small class="d-block text-muted text-nowrap" title="Absent days (no punch) on the attendance machine{{ $row->attendance['single_days'] ? '; single-punch days are counted as worked' : '' }}">Att. {{ $row->attendance['absent_days'] }} absent{!! $row->attendance['single_days'] ? ' &middot; <span class="text-warning">' . $row->attendance['single_days'] . ' single</span>' : '' !!}</small>
                             @endif
-                          @endif</td>
+                          @endif
+                          <small class="d-block text-danger js-worked-hint" hidden></small></td>
                         <td><input type="number" step="0.01" min="0" max="31" class="form-control form-control-sm js-input" data-field="leaves" name="employees[{{ $id }}][paid_leaves]" value="{{ $field('paid_leaves', $num($row->paid_leaves)) }}" title="Paid leave days (not deducted)"></td>
                         <td class="num"><span class="js-holidays"></span>
                           @if($row->saved_paid_holidays !== null && abs($row->saved_paid_holidays - $row->paid_holidays) > 0.001)
                             <small class="d-block text-danger text-nowrap" title="This line was saved with {{ $num($row->saved_paid_holidays) }} paid holidays; the holidays of the month have changed since. Saving again pays {{ $num($row->paid_holidays) }}.">saved {{ $num($row->saved_paid_holidays) }}</small>
                           @endif</td>
                         <td class="num js-absent"></td>
+                        <td class="num text-nowrap js-paid-days"></td>
                         <td class="num js-salary-days"></td>
                         <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="ot" name="employees[{{ $id }}][overtime_hours]" value="{{ $field('overtime_hours', $num($row->overtime_hours)) }}" @if($row->attendance) data-machine="{{ $row->attendance['overtime_hours'] }}" @endif>
                           @if($row->attendance)<small class="d-block text-muted text-nowrap" title="Overtime from the attendance machine">Att. {{ number_format($row->attendance['overtime_hours'], 2) }}</small>@endif</td>
@@ -238,12 +253,12 @@
                         <td class="num js-net font-weight-bold"></td>
                       </tr>
                     @empty
-                      <tr><td colspan="19" class="text-center text-muted">No active salary employees found.</td></tr>
+                      <tr><td colspan="20" class="text-center text-muted">No active salary employees found.</td></tr>
                     @endforelse
                   </tbody>
                   <tfoot>
                     <tr>
-                      <th colspan="8" class="text-right">Selected employees total</th>
+                      <th colspan="9" class="text-right">Selected employees total</th>
                       <th class="num" id="sumSalaryDays"></th>
                       <th></th><th></th>
                       <th class="num" id="sumOvertime"></th>
@@ -310,7 +325,8 @@
         // Rate from this employee's own total days (header's when blank/0); worked days + paid leaves + paid holidays are paid at that rate
         var rateDays = ownDays > 0 ? ownDays : totalDays;
         var hourly = rateDays > 0 && hoursPerDay > 0 ? gross / rateDays / hoursPerDay : 0;
-        var salaryDays = round2(rateDays > 0 ? gross * (actual + leaves + holidays) / rateDays : 0);
+        // Never more than the full salary on screen (the server refuses more paid days than total days)
+        var salaryDays = round2(rateDays > 0 ? gross * Math.min(actual + leaves + holidays, rateDays) / rateDays : 0);
         var otRate = hourly * otMultiplier;
         var otAmount = round2(round2(input('ot')) * otRate);
         var lateAmount = round2(round2(input('late')) * hourly * lateMultiplier);
@@ -320,10 +336,24 @@
 
         row.querySelector('.js-holidays').textContent = round2(holidays);
         var absent = row.querySelector('.js-absent');
-        var tooMany = actual + leaves + holidays > ownDays + 0.001;
-        absent.textContent = round2(Math.max(0, ownDays - actual - leaves - holidays));
-        absent.classList.toggle('text-danger', tooMany);
-        absent.title = tooMany ? 'Worked days plus leaves plus holidays are more than the total days' : '';
+        var paidDays = actual + leaves + holidays;
+        var tooMany = paidDays > ownDays + 0.001;
+        absent.textContent = round2(Math.max(0, ownDays - paidDays));
+        // Paid days out of total: what the operator checks for "full salary"
+        var paidCell = row.querySelector('.js-paid-days');
+        paidCell.textContent = round2(paidDays) + ' / ' + round2(ownDays);
+        paidCell.classList.toggle('text-success', !tooMany && Math.abs(paidDays - ownDays) < 0.001);
+        paidCell.classList.toggle('text-danger', tooMany);
+        paidCell.title = 'Worked ' + round2(actual) + ' + Leaves ' + round2(leaves) + ' + Holidays ' + round2(holidays);
+        // Worked set too high (usually: holidays counted as worked days too)
+        var maxWorked = round2(Math.max(0, ownDays - leaves - holidays));
+        var hint = row.querySelector('.js-worked-hint');
+        hint.hidden = !tooMany;
+        row.classList.toggle('table-danger', tooMany);
+        if (tooMany) {
+          hint.innerHTML = 'Max ' + maxWorked + (holidays > 0 ? ': ' + round2(holidays) + ' holiday' + (holidays === 1 ? ' is' : 's are') + ' paid already' : '')
+            + ' <a href="#" class="js-set-max" data-max="' + maxWorked + '">Set ' + maxWorked + '</a>';
+        }
         row.querySelector('.js-salary-days').textContent = money(salaryDays);
         row.querySelector('.js-ot-rate').textContent = money(round2(otRate));
         row.querySelector('.js-ot-amount').textContent = money(otAmount);
@@ -360,6 +390,14 @@
 
     document.querySelectorAll('.js-input, .js-period').forEach(function (el) { el.addEventListener('input', recalc); });
     document.querySelectorAll('.employee-checkbox').forEach(function (el) { el.addEventListener('change', recalc); });
+    // "Set 21": put the highest allowed worked days in the row
+    document.getElementById('employeeTable').addEventListener('click', function (e) {
+      var link = e.target.closest('.js-set-max');
+      if (!link) return;
+      e.preventDefault();
+      link.closest('.payroll-row').querySelector('[data-field="actual"]').value = link.dataset.max;
+      recalc();
+    });
     // Changing the header's total days moves the rows that followed it (own total = header);
     // their worked days follow too where they were total - machine absents (or full attendance).
     // Rows changed by hand keep their days.
@@ -415,6 +453,17 @@
       e.preventDefault();
       if (!document.querySelectorAll('.employee-checkbox:checked').length) {
         alert('Please select at least one employee');
+        return;
+      }
+      // Selected rows with more paid days than total days: say which, before the server refuses them
+      var over = [];
+      document.querySelectorAll('.payroll-row').forEach(function (row) {
+        if (row.querySelector('.employee-checkbox').checked && row.classList.contains('table-danger')) {
+          over.push(row.querySelector('td.text-nowrap strong').textContent.trim());
+        }
+      });
+      if (over.length) {
+        alert('Worked days are too high for: ' + over.join(', ') + '.\n\nHolidays and leaves are already paid in Paid days, so do not add them to Worked. Use "Set" under the Worked box.');
         return;
       }
       var bankSelect = form.querySelector('select[name="bank_id"]');
