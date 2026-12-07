@@ -92,7 +92,7 @@
                         <option value="" disabled>Select Sizes</option>
                         @if($size->count())
                           @foreach($size as $item)
-                            <option value="{{$item->head_id}}" {{ old('size_id') == $item->head_id ? 'selected' : '' }}>{{$item->name}}</option>
+                            <option value="{{$item->head_id}}" {{ in_array((string) $item->head_id, array_map('strval', (array) old('size_id', [])), true) ? 'selected' : '' }}>{{$item->name}}</option>
                           @endforeach
                         @endif
                       </select>
@@ -491,21 +491,28 @@ $(document).ready(function() {
             stageOptions += '<option value="' + $(this).val() + '">' + $(this).text() + '</option>';
         });
 
+        // Rebuild each row from the ticked sizes / stages; a row's own value that is no longer ticked
+        // stays listed (marked) so it is not silently lost: the server refuses it with a clear message
         $('.opening-stock-row select[name="opening_stock_size_id[]"]').each(function() {
-            var currentValue = $(this).val();
-            $(this).html(sizeOptions);
-            if (selectedSizes.includes(currentValue)) {
-                $(this).val(currentValue);
-            }
+            keepOptions($(this), sizeOptions, selectedSizes, 'Sizes');
         });
 
         $('.opening-stock-row select[name="opening_stock_stage_id[]"]').each(function() {
-            var currentValue = $(this).val();
-            $(this).html(stageOptions);
-            if (selectedStages.includes(currentValue)) {
-                $(this).val(currentValue);
-            }
+            keepOptions($(this), stageOptions, selectedStages, 'Stages');
         });
+    }
+
+    function keepOptions(select, options, ticked, boxName) {
+        var currentValue = select.val();
+        var currentText = select.find('option:selected').text().replace(/ \(not ticked under \w+\)$/, '');
+        select.html(options);
+        if (!currentValue) {
+            return;
+        }
+        if (!ticked.includes(currentValue)) {
+            select.append($('<option>').val(currentValue).text(currentText + ' (not ticked under ' + boxName + ')'));
+        }
+        select.val(currentValue);
     }
 
     // Update opening stock options when size or stage selection changes

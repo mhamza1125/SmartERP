@@ -136,6 +136,21 @@ class OpeningStockEditTest extends TestCase
 
     // ---------------------------------------------------------------- product
 
+    /**
+     * Regression: saved opening rows on Edit Product listed every size in the database instead of
+     * only the sizes ticked under Sizes (new rows added in the browser were already right).
+     */
+    public function test_edit_page_opening_rows_offer_only_the_ticked_sizes(): void
+    {
+        $productId = $this->createProduct([[$this->sizes[0], $this->stages[0], 5]]);
+
+        $html = $this->get(route('product.edit', $productId))->assertOk()->getContent();
+        $this->assertSame(1, preg_match('/name="opening_stock_size_id\[\]"[^>]*>(.*?)<\/select>/s', $html, $select), 'one saved opening row');
+        preg_match_all('/<option value="(\d+)"/', $select[1], $options);
+
+        $this->assertSame([(string) $this->sizes[0]], $options[1], 'only the ticked size, not the second active size');
+    }
+
     public function test_changing_a_rows_stage_moves_its_stock(): void
     {
         [$s1, $s2, $s3] = $this->stages;

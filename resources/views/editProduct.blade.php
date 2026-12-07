@@ -91,8 +91,9 @@
                     <select class="form-control select2" name="size_id[]" multiple="" id="size_id" required>
                       <option value="" disabled>Select Sizes</option>
                       @if($size->count())
+                        @php $sizesTicked = collect(is_array(old('size_id')) ? old('size_id') : $productType->pluck('head_id'))->map(fn ($id) => (string) $id); @endphp
                         @foreach($size as $item)
-                            <option value="{{ $item->head_id }}" {{ $productType->pluck('head_id')->contains($item->head_id) ? 'selected' : '' }}>{{ $item->name }}</option>
+                            <option value="{{ $item->head_id }}" {{ $sizesTicked->contains((string) $item->head_id) ? 'selected' : '' }}>{{ $item->name }}</option>
                         @endforeach
                       @endif
                     </select>
@@ -242,6 +243,9 @@
                               'quantity' => old('opening_stock_quantity')[$i] ?? '',
                             ])
                           : $openingStock;
+                        // Sizes ticked above (as entered after a refused save): the only ones a row may use
+                        $tickedSizeIds = collect(is_array(old('size_id')) ? old('size_id') : $productType->pluck('head_id'))
+                          ->map(fn ($id) => (string) $id)->all();
                       @endphp
                       @if($openingRows->count() > 0)
                         @foreach($openingRows as $stock)
@@ -249,8 +253,15 @@
                             <div class="col-md-3">
                               <select class="form-control" name="opening_stock_size_id[]" required>
                                 <option value="">Select Size</option>
+                                {{-- Only the sizes ticked above; a row's own size stays listed (marked) when it is no longer ticked --}}
                                 @foreach($size as $sizeItem)
-                                  <option value="{{$sizeItem->head_id}}" {{$stock->size_id == $sizeItem->head_id ? 'selected' : ''}}>{{$sizeItem->name}}</option>
+                                  @php
+                                    $ticked = in_array((string) $sizeItem->head_id, $tickedSizeIds, true);
+                                    $own = (string) $stock->size_id === (string) $sizeItem->head_id;
+                                  @endphp
+                                  @if($ticked || $own)
+                                    <option value="{{$sizeItem->head_id}}" {{ $own ? 'selected' : '' }}>{{$sizeItem->name}}{{ $ticked ? '' : ' (not ticked under Sizes)' }}</option>
+                                  @endif
                                 @endforeach
                               </select>
                             </div>
@@ -559,21 +570,28 @@ $(document).ready(function() {
             stageOptions += '<option value="' + $(this).val() + '">' + $(this).text() + '</option>';
         });
 
+        // Rebuild each row from the ticked sizes / stages; a row's own value that is no longer ticked
+        // stays listed (marked) so it is not silently lost: the server refuses it with a clear message
         $('.opening-stock-row select[name="opening_stock_size_id[]"]').each(function() {
-            var currentValue = $(this).val();
-            $(this).html(sizeOptions);
-            if (selectedSizes.includes(currentValue)) {
-                $(this).val(currentValue);
-            }
+            keepOptions($(this), sizeOptions, selectedSizes, 'Sizes');
         });
 
         $('.opening-stock-row select[name="opening_stock_stage_id[]"]').each(function() {
-            var currentValue = $(this).val();
-            $(this).html(stageOptions);
-            if (selectedStages.includes(currentValue)) {
-                $(this).val(currentValue);
-            }
+            keepOptions($(this), stageOptions, selectedStages, 'Stages');
         });
+    }
+
+    function keepOptions(select, options, ticked, boxName) {
+        var currentValue = select.val();
+        var currentText = select.find('option:selected').text().replace(/ \(not ticked under \w+\)$/, '');
+        select.html(options);
+        if (!currentValue) {
+            return;
+        }
+        if (!ticked.includes(currentValue)) {
+            select.append($('<option>').val(currentValue).text(currentText + ' (not ticked under ' + boxName + ')'));
+        }
+        select.val(currentValue);
     }
 
     // Update opening stock options when size or stage selection changes
