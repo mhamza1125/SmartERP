@@ -32,7 +32,7 @@ class TransactionIntegrityTest extends TestCase
     private function expense(float $amount)
     {
         return $this->post(route('transaction.store'), [
-            'transaction_to' => 'expense', 'transaction_type' => 'expense', 'expense_type' => 'credit', 'transaction_date' => '2026-01-02',
+            'transaction_to' => 'expense', 'transaction_type' => 'expense', 'expense_type' => 'credit', 'transaction_date' => \App\Support\FinancialDate::today(),
             'bank_id' => 0, 'payee_id' => (int) DB::table('heads')->where('head_type_id', 7)->value('head_id'), 'amount' => $amount, 'description' => 'zz',
         ]);
     }
@@ -62,7 +62,7 @@ class TransactionIntegrityTest extends TestCase
     {
         $this->expense(10)->assertSessionMissing('fails');
         $id = (int) Transaction::max('transaction_id');
-        $base = ['transaction_to' => 'expense', 'transaction_type' => 'expense', 'expense_type' => 'credit', 'transaction_date' => '2026-01-02',
+        $base = ['transaction_to' => 'expense', 'transaction_type' => 'expense', 'expense_type' => 'credit', 'transaction_date' => \App\Support\FinancialDate::today(),
             'bank_id' => 0, 'payee_id' => (int) DB::table('heads')->where('head_type_id', 7)->value('head_id'), 'description' => 'zz'];
 
         // its own 10 is available again when it is edited
@@ -76,7 +76,7 @@ class TransactionIntegrityTest extends TestCase
         $this->expense(10)->assertSessionMissing('fails');
         $id = (int) Transaction::max('transaction_id');
         $this->post(route('transaction.update', $id), [
-            'transaction_to' => 'expense', 'transaction_type' => 'expense', 'expense_type' => 'credit', 'transaction_date' => '2026-01-02',
+            'transaction_to' => 'expense', 'transaction_type' => 'expense', 'expense_type' => 'credit', 'transaction_date' => \App\Support\FinancialDate::today(),
             'bank_id' => 0, 'payee_id' => (int) DB::table('heads')->where('head_type_id', 7)->value('head_id'), 'amount' => 10, 'description' => 'zz',
             'ledger_flag' => 0, 'transfer_pair_id' => 1, 'created_by' => 999,
         ])->assertSessionMissing('fails');
@@ -90,7 +90,7 @@ class TransactionIntegrityTest extends TestCase
     {
         $this->expense(10)->assertSessionMissing('fails');
         $id = (int) Transaction::max('transaction_id');
-        $base = ['transaction_to' => 'expense', 'transaction_type' => 'expense', 'expense_type' => 'credit', 'transaction_date' => '2026-01-02',
+        $base = ['transaction_to' => 'expense', 'transaction_type' => 'expense', 'expense_type' => 'credit', 'transaction_date' => \App\Support\FinancialDate::today(),
             'bank_id' => 0, 'payee_id' => (int) DB::table('heads')->where('head_type_id', 7)->value('head_id'), 'amount' => 10];
 
         $this->post(route('transaction.update', $id), array_merge($base, ['amount' => -5]))->assertSessionHasErrors('amount');
@@ -103,11 +103,11 @@ class TransactionIntegrityTest extends TestCase
         $bankId = (int) DB::table('banks')->value('bank_id');
         $count = Transaction::count();
 
-        $this->post(route('transaction.storeTransfer'), ['from_bank_id' => 0, 'to_bank_id' => $bankId, 'amount' => $this->cash + 1, 'transaction_date' => '2026-01-03'])
+        $this->post(route('transaction.storeTransfer'), ['from_bank_id' => 0, 'to_bank_id' => $bankId, 'amount' => $this->cash + 1, 'transaction_date' => \App\Support\FinancialDate::today()])
             ->assertSessionHas('fails');
         $this->assertSame($count, Transaction::count());
 
-        $this->post(route('transaction.storeTransfer'), ['from_bank_id' => 0, 'to_bank_id' => $bankId, 'amount' => 100, 'transaction_date' => '2026-01-03'])
+        $this->post(route('transaction.storeTransfer'), ['from_bank_id' => 0, 'to_bank_id' => $bankId, 'amount' => 100, 'transaction_date' => \App\Support\FinancialDate::today()])
             ->assertSessionMissing('fails');
         $this->assertSame($count + 2, Transaction::count());
         $out = Transaction::where('transaction_to', 'transfer')->orderByDesc('transaction_id')->skip(1)->first();
@@ -116,7 +116,7 @@ class TransactionIntegrityTest extends TestCase
         $this->assertSame((int) $out->transaction_id, (int) $in->transfer_pair_id);
 
         // editing it above what the source holds (its own 100 counts as available) is refused
-        $this->post(route('transaction.updateTransfer', $out->transaction_id), ['from_bank_id' => 0, 'to_bank_id' => $bankId, 'amount' => $this->cash + 1, 'transaction_date' => '2026-01-03'])
+        $this->post(route('transaction.updateTransfer', $out->transaction_id), ['from_bank_id' => 0, 'to_bank_id' => $bankId, 'amount' => $this->cash + 1, 'transaction_date' => \App\Support\FinancialDate::today()])
             ->assertSessionHas('fails');
         $this->assertEqualsWithDelta(100, (float) $out->fresh()->credit, 0.0001);
     }

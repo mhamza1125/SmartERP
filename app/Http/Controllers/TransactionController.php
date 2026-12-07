@@ -18,6 +18,7 @@ use App\Repositories\OrderRepository;
 use App\Repositories\PurchaseRepository;
 use App\Repositories\TransactionRepository;
 use App\Repositories\VendorRepository;
+use App\Support\FinancialDate;
 use Illuminate\Http\Request;
 
 class TransactionController extends Controller
@@ -770,7 +771,7 @@ class TransactionController extends Controller
             'from_bank_id' => 'required',
             'to_bank_id' => 'required',
             'amount' => 'required|numeric|min:0.01',
-            'transaction_date' => 'required|date',
+            'transaction_date' => ['bail', 'required', 'date', FinancialDate::rule()],
         ]);
 
         $fromBankId = $request->input('from_bank_id');
@@ -1262,7 +1263,8 @@ class TransactionController extends Controller
             'from_bank_id' => 'required',
             'to_bank_id' => 'required',
             'amount' => 'required|numeric|min:0.01',
-            'transaction_date' => 'required|date',
+            // The transfer's own date may stay; a changed date must be yesterday or today
+            'transaction_date' => ['bail', 'required', 'date', FinancialDate::rule(Transaction::where('transaction_id', $id)->value('transaction_date'))],
         ]);
 
         // Get the original transaction to find its pair

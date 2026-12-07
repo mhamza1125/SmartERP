@@ -123,8 +123,11 @@ class PayrollTest extends TestCase
         $this->post(route('transaction.store'), [
             'transaction_to' => 'employee', 'transaction_type' => 'advance', 'advance_type' => $type,
             'payee_id' => $this->employee->employee_id, 'bank_id' => 0, 'payee_bank_id' => 0,
-            'transaction_date' => $date, 'credit' => $amount, 'description' => 'Test loan',
+            'transaction_date' => \App\Support\FinancialDate::today(), 'credit' => $amount, 'description' => 'Test loan',
         ]);
+        // Test setup: date the loan inside the test's month (the form only takes yesterday / today)
+        Transaction::where('payee_id', $this->employee->employee_id)->where('advance_type', $type)->where('credit', $amount)
+            ->latest('transaction_id')->first()?->update(['transaction_date' => $date]);
         $this->assertTrue(Transaction::where('payee_id', $this->employee->employee_id)->where('advance_type', $type)->where('credit', $amount)->exists(), "{$type} loan saved with its type");
     }
 
@@ -132,7 +135,7 @@ class PayrollTest extends TestCase
     {
         return [
             'month' => $this->month, 'total_working_days' => 26,
-            'overtime_multiplier' => 2, 'late_multiplier' => 1, 'payment_date' => $this->month.'-28', 'bank_id' => 0,
+            'overtime_multiplier' => 2, 'late_multiplier' => 1, 'payment_date' => \App\Support\FinancialDate::today(), 'bank_id' => 0,
             'employee_ids' => [$this->employee->employee_id],
             'employees' => [$this->employee->employee_id => $row],
         ];

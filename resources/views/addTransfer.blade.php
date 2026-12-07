@@ -57,7 +57,8 @@
                 <div class="col-md-2">
                   <div class="form-group">
                     <label>Transfer Date <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control datepicker" name="transaction_date" required value="{{old('transaction_date')}}">
+                    <input type="text" class="form-control datepicker" name="transaction_date" required value="{{old('transaction_date')}}" {{ financialDateAttributes() }}>
+                    {{ financialDateHint() }}
                     <div class="invalid-feedback">Select Date</div>
                   </div>
                 </div>

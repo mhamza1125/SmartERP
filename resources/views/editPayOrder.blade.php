@@ -62,7 +62,8 @@
                 <div class="col-md-6">
                   <div class="form-group">
                     <label>Transaction Date</label>
-                    <input type="text" class="form-control datepicker" name="transaction_date" required value="{{$transaction['transaction_date']}}">
+                    <input type="text" class="form-control datepicker" name="transaction_date" required value="{{$transaction['transaction_date']}}" {{ financialDateAttributes($transaction['transaction_date']) }}>
+                    {{ financialDateHint() }}
                     <div class="valid-feedback">Good job!</div>
                   </div>
                 </div>

@@ -3793,3 +3793,36 @@ $(document).ready(function () {
     });
 });
 // End - Table column filters
+
+// Financial date fields (financialDateAttributes(): yesterday to today, server rule
+// App\Support\FinancialDate): the theme's date picker (scripts.js) is set up again with the
+// allowed range, so days outside it cannot be picked. A typed date outside it is put back to
+// the nearest allowed day. Native <input type="date"> boxes use their min / max attributes.
+$(function () {
+    if (!jQuery().daterangepicker || typeof moment === 'undefined') return;
+    $('.datepicker[data-min-date][data-max-date]').each(function () {
+        var $input = $(this);
+        var min = moment($input.data('min-date'), 'YYYY-MM-DD');
+        var max = moment($input.data('max-date'), 'YYYY-MM-DD');
+        var current = moment($input.val(), 'YYYY-MM-DD', true);
+        var start = current.isValid() ? moment.min(moment.max(current, min), max) : max;
+        // On an edit min is the entry's own older date: between it and yesterday only that day itself
+        var windowMin = moment($input.data('window-min') || $input.data('min-date'), 'YYYY-MM-DD');
+        $input.daterangepicker({
+            locale: { format: 'YYYY-MM-DD' },
+            singleDatePicker: true,
+            minDate: min,
+            maxDate: max,
+            startDate: start,
+            isInvalidDate: function (day) {
+                return day.isBefore(windowMin, 'day') && !day.isSame(min, 'day');
+            }
+        });
+        $input.on('change blur', function () {
+            var typed = moment($input.val(), 'YYYY-MM-DD', true);
+            if (!typed.isValid()) return;
+            if (typed.isBefore(min, 'day')) $input.val(min.format('YYYY-MM-DD'));
+            if (typed.isAfter(max, 'day')) $input.val(max.format('YYYY-MM-DD'));
+        });
+    });
+});

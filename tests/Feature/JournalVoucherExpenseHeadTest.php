@@ -23,7 +23,7 @@ class JournalVoucherExpenseHeadTest extends TestCase
             'transaction_to' => 'generalVoucher', 'transaction_type' => 'generalVoucher',
             'payee_bank_id' => 0, 'bank_id' => 0, 'payee_type' => 'vendor',
             'payee_id' => DB::table('vendors')->where('vendor_type', '0')->value('vendor_id'),
-            'transaction_date' => '2026-11-13', 'voucher_type' => 'debit', 'amount' => 1234.5,
+            'transaction_date' => \App\Support\FinancialDate::today(), 'voucher_type' => 'debit', 'amount' => 1234.5,
             'description' => 'JV expense head test',
         ];
     }

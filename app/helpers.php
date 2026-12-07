@@ -131,3 +131,30 @@ if (! function_exists('transactionLabel')) {
         return $labels[$value] ?? ucfirst((string) $value);
     }
 }
+
+if (! function_exists('financialDateAttributes')) {
+    /**
+     * min / max attributes of a financial date field: yesterday to today (App\Support\FinancialDate).
+     * Native date boxes use min / max; the date picker (.datepicker, custom.js) reads data-min-date /
+     * data-max-date. $keep = the entry's stored date on an edit (stays selectable).
+     * Output: min="2026-12-06" max="2026-12-07" data-min-date="..." data-max-date="..."
+     */
+    function financialDateAttributes($keep = null): \Illuminate\Support\HtmlString
+    {
+        $range = \App\Support\FinancialDate::inputRange($keep);
+
+        return new \Illuminate\Support\HtmlString(sprintf(
+            'min="%1$s" max="%2$s" data-min-date="%1$s" data-max-date="%2$s" data-window-min="%3$s"',
+            e($range['min']), e($range['max']), e(\App\Support\FinancialDate::earliest())
+        ));
+    }
+}
+
+if (! function_exists('financialDateHint')) {
+    /** The line under a financial date field: "Yesterday or today only (06-12-2026 to 07-12-2026)". */
+    function financialDateHint(): \Illuminate\Support\HtmlString
+    {
+        return new \Illuminate\Support\HtmlString('<small class="form-text text-muted">Yesterday or today only ('
+            .e(formatDate(\App\Support\FinancialDate::earliest())).' to '.e(formatDate(\App\Support\FinancialDate::today())).')</small>');
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\FinancialDate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -16,7 +17,7 @@ class TransactionUpdateRequest extends TransactionRequest
     public function rules(): array
     {
         $rules = parent::rules();
-        $stored = DB::table('transactions')->where('transaction_id', (int) $this->route('id'))->first(['transaction_to', 'transaction_type']);
+        $stored = DB::table('transactions')->where('transaction_id', (int) $this->route('id'))->first(['transaction_to', 'transaction_type', 'transaction_date']);
         if (! $stored) {
             return $rules;
         }
@@ -29,6 +30,11 @@ class TransactionUpdateRequest extends TransactionRequest
         if ($to === $stored->transaction_to && ! in_array($stored->transaction_type, $types, true)) {
             $types[] = $stored->transaction_type;
         }
+        // The entry's own date may stay as it is; a changed date must be yesterday or today.
+        // A bank opening balance (edited on the BRS page) is not a payment: any date.
+        $rules['transaction_date'] = $stored->transaction_type === 'openingBalance'
+            ? ['required', 'date']
+            : ['bail', 'required', 'date', FinancialDate::rule($stored->transaction_date)];
         $rules['transaction_to'] = ['required', Rule::in($parties)];
         $rules['transaction_type'] = ['required', Rule::in($types)];
 

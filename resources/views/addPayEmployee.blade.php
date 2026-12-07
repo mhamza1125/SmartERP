@@ -79,7 +79,8 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Pay Date</label>
-                    <input type="text" class="form-control datepicker" name="transaction_date" required value="{{old('transaction_date')}}">
+                    <input type="text" class="form-control datepicker" name="transaction_date" required value="{{old('transaction_date')}}" {{ financialDateAttributes() }}>
+                    {{ financialDateHint() }}
                     <div class="valid-feedback">Good job!</div>
                   </div>
                 </div>

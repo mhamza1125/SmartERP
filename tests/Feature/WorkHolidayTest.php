@@ -146,7 +146,7 @@ class WorkHolidayTest extends TestCase
     {
         return [
             'month' => $month, 'total_working_days' => $totalDays,
-            'overtime_multiplier' => 2, 'late_multiplier' => 1, 'payment_date' => $month.'-28', 'bank_id' => 0,
+            'overtime_multiplier' => 2, 'late_multiplier' => 1, 'payment_date' => \App\Support\FinancialDate::today(), 'bank_id' => 0,
             'employee_ids' => [$this->employee->employee_id],
             'employees' => [$this->employee->employee_id => [
                 'actual_working_days' => $worked, 'paid_leaves' => 0, 'overtime_hours' => 0, 'late_hours' => 0,

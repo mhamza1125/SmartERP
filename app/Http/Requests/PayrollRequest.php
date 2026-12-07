@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Bank;
 use App\Repositories\WorkHolidayRepository;
+use App\Support\FinancialDate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -27,7 +28,8 @@ class PayrollRequest extends FormRequest
             'total_working_days' => 'required|numeric|min:1|max:31|decimal:0,2',
             'overtime_multiplier' => 'required|numeric|min:0|max:10|decimal:0,2',
             'late_multiplier' => 'required|numeric|min:0|max:10|decimal:0,2',
-            'payment_date' => 'required|date',
+            // Yesterday or today only; re-saving a payroll keeps its own saved payment date allowed
+            'payment_date' => ['bail', 'required', 'date', FinancialDate::rule($this->savedPaymentDate())],
             'bank_id' => 'required|integer|min:0',
             'description' => 'nullable|string|max:1000',
             'employee_ids' => 'required|array|min:1',
@@ -42,6 +44,14 @@ class PayrollRequest extends FormRequest
             'employees.*.fixed_advance' => 'nullable|numeric|min:0|decimal:0,2',
             'employees.*.fixed_advance_deduction' => 'nullable|numeric|min:0|decimal:0,2',
         ];
+    }
+
+    /** Payment date of the payroll being saved again (edit: the route's month; create: the form's month). */
+    private function savedPaymentDate(): ?string
+    {
+        $month = (string) ($this->route('month') ?? $this->input('month'));
+
+        return $month !== '' ? \App\Models\Payroll::where('month', $month)->value('payment_date') : null;
     }
 
     public function messages(): array

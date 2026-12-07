@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\FinancialDate;
 use Illuminate\Foundation\Http\FormRequest;
 
 class DeliveryRequest extends FormRequest
@@ -65,5 +66,19 @@ class DeliveryRequest extends FormRequest
             'rowQty.*' => '',
             'totalQty.*' => 'nullable|numeric|min:0|decimal:0,2',
         ];
+    }
+
+    /**
+     * Delivery expenses are posted as cash / bank payments on the delivery date
+     * (DeliveryController::storeEI), so a delivery with an expense must be dated yesterday or today.
+     */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator) {
+            $hasExpense = collect((array) $this->input('debit', []))->contains(fn ($amount) => (float) $amount > 0);
+            if ($hasExpense && ! $validator->errors()->has('stock_date') && ! FinancialDate::allows($this->input('stock_date'))) {
+                $validator->errors()->add('stock_date', 'Delivery expenses: '.FinancialDate::message());
+            }
+        });
     }
 }

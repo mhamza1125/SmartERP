@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\FinancialDate;
 use App\Support\Uploads;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,8 @@ class TransactionRequest extends FormRequest
         return [
             'transaction_to' => ['required', Rule::in(array_keys(self::TYPES_BY_PARTY))],
             'transaction_type' => ['required', Rule::in(self::TYPES_BY_PARTY[$to] ?? [])],
-            'transaction_date' => 'required|date',
+            // Yesterday or today only (financial entries, App\Support\FinancialDate)
+            'transaction_date' => ['bail', 'required', 'date', FinancialDate::rule()],
             // 0 = cash, otherwise an existing bank account
             'bank_id' => ['required', 'integer', function (string $attribute, $value, \Closure $fail) {
                 if ((int) $value !== 0 && ! DB::table('banks')->where('bank_id', (int) $value)->exists()) {

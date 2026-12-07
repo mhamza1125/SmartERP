@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Asset;
 use App\Models\Liability;
+use App\Support\FinancialDate;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -53,6 +54,15 @@ class AssetRequest extends FormRequest
             $type = $this->modelClass()::TYPES[$this->input('transaction_type')] ?? null;
             if ($type && $this->boolean('affects_money') && $type['money'] === null) {
                 $validator->errors()->add('affects_money', $type['label'].' does not move money; untick "Affects cash / bank".');
+            }
+            // An entry that moves cash / bank is a payment: yesterday or today only. An edit keeps
+            // its own stored date allowed (App\Support\FinancialDate)
+            if ($type && $type['money'] !== null && $this->boolean('affects_money') && ! $validator->errors()->has('transaction_date')) {
+                $id = $this->route('id');
+                $stored = $id ? $this->modelClass()::where((new ($this->modelClass()))->getKeyName(), $id)->value('transaction_date') : null;
+                if (! FinancialDate::allows($this->input('transaction_date'), $stored)) {
+                    $validator->errors()->add('transaction_date', FinancialDate::message());
+                }
             }
         });
     }

@@ -45,7 +45,9 @@
   <label class="col-form-label text-md-right col-12 col-md-3 col-lg-3">Date <span class="text-danger">*</span></label>
   <div class="col-sm-12 col-md-7">
     <input type="date" class="form-control @error('transaction_date') is-invalid @enderror" name="transaction_date"
-           value="{{ old('transaction_date', $entry?->transaction_date?->format('Y-m-d') ?? date('Y-m-d')) }}" required>
+           value="{{ old('transaction_date', $entry?->transaction_date?->format('Y-m-d') ?? \App\Support\FinancialDate::today()) }}" required
+           id="entryDate" {{ financialDateAttributes($entry?->transaction_date) }}>
+    <span id="entryDateHint">{{ financialDateHint() }}</span>
     @error('transaction_date')<span class="invalid-feedback">{{ $message }}</span>@enderror
   </div>
 </div>
@@ -111,6 +113,8 @@
     var moneyRow = document.getElementById('moneyRow');
     var bankRow = document.getElementById('bankRow');
     var direction = document.getElementById('moneyDirection');
+    var entryDate = document.getElementById('entryDate');
+    var entryDateHint = document.getElementById('entryDateHint');
 
     function refresh() {
       var way = money[type.value] || null;
@@ -118,6 +122,13 @@
       if (!way) affects.checked = false;
       direction.textContent = way === 'in' ? 'money is received into the account' : (way === 'out' ? 'money is paid from the account' : '');
       bankRow.style.display = way && affects.checked ? '' : 'none';
+      // An entry that moves cash / bank is a payment: yesterday or today only (server: FinancialDate)
+      var moves = !!(way && affects.checked);
+      ['min', 'max'].forEach(function (attr) {
+        if (moves) entryDate.setAttribute(attr, entryDate.dataset[attr + 'Date']);
+        else entryDate.removeAttribute(attr);
+      });
+      entryDateHint.style.display = moves ? '' : 'none';
     }
 
     type.addEventListener('change', refresh);

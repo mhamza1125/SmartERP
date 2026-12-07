@@ -71,7 +71,9 @@
                 <div class="form-group">
                   <label>Payment Date <span class="text-danger">*</span></label>
                   <input type="date" class="form-control" name="payment_date"
-                         value="{{ old('payment_date', $payroll?->payment_date ?? date('Y-m-d')) }}" required>
+                         value="{{ old('payment_date', $payroll?->payment_date ?? \App\Support\FinancialDate::today()) }}" required
+                         {{ financialDateAttributes($payroll?->payment_date) }}>
+                  {{ financialDateHint() }}
                 </div>
                 <div class="form-group">
                   <label>Overtime Rate <small class="text-muted">x hourly wage</small></label>
