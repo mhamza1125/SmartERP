@@ -23,7 +23,8 @@ $B/mysql.exe -h127.0.0.1 -uroot --default-character-set=utf8mb4 smarterp_test < 
 php artisan migrate --env=testing --force     # applies migrations newer than the schema dump, to smarterp_test only
 ```
 
-`2026_11_25_100004` (UNIQUE `stocks.stock_no`) stops on the 10 known duplicates; that is expected
+`2026_11_25_100004` (UNIQUE `stocks.stock_no`) is no longer run by `migrate` (it is in `database/migrations/deferred/`, see
+OWNER_ACTIONS.md); before 2026-12-07 it stopped on the 10 known duplicates
 (docs/DATA_FIXES.md F) and does not affect the tests.
 
 ## Running

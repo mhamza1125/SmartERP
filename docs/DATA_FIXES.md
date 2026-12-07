@@ -192,8 +192,9 @@ numbers got their PTC prefix:
 This is the format every newer PTC uses (`{ptcNo}-{NNN}`, `{ptcNo}-R{n}-I{NNN}`); the PTC pages strip the
 prefix (`Stock::ptcDisplayNo`), so the numbers users see do not change. None of the proposed numbers exists.
 
-**Do not run this before Q20 is answered**: once the 10 duplicates are gone, the next `php artisan migrate`
-creates the UNIQUE index, and three save paths that repeat stock numbers by design would then fail (see Q20).
+**Do not run this before Q20 is answered**: once the 10 duplicates are gone, the stock number migration (kept in
+`database/migrations/deferred/` since 2026-12-07, run only with `--path`) can create the UNIQUE index, and three
+save paths that repeat stock numbers by design would then fail (see Q20).
 
 ```sql
 -- before: expect 10 rows

@@ -8,9 +8,12 @@ Things only you can do (production server, passwords, data). In order of urgency
 - [ ] Run `php artisan migrate` on the target database. Expected:
   - `2026_11_25_000001` (department break) and `2026_11_25_100000` (lookup indexes) and the UNIQUE indexes
     on order no, job no and delivery no apply;
-  - `2026_11_25_100004` (UNIQUE stock no) **stops with a message listing 10 duplicate stock numbers**. That is
-    intended: it changes nothing. Leave it until question Q20 (stock number index; open questions are in
-    [AUDIT_QUESTIONS.md](AUDIT_QUESTIONS.md), the text of Q20 was not kept in the repository) is answered (the message will repeat on every `migrate` until then).
+  - `2026_11_25_100004` (UNIQUE stock no) is **not** part of a plain `migrate` (moved to
+    `database/migrations/deferred/` on 2026-12-07: stopping on the 10 duplicate stock numbers also stopped every
+    newer migration). Leave it until question Q20 (stock number index; open questions are in
+    [AUDIT_QUESTIONS.md](AUDIT_QUESTIONS.md), the text of Q20 was not kept in the repository) is answered, correct
+    the duplicates ([DATA_FIXES.md](DATA_FIXES.md) F), then run it with
+    `php artisan migrate --path=database/migrations/deferred/2026_11_25_100004_add_unique_index_to_stocks_stock_no.php`.
   - If one of the other UNIQUE migrations stops, it lists the duplicate numbers: correct them by hand, run again.
 - [ ] Clear caches after deploying: `php artisan optimize:clear`.
 
