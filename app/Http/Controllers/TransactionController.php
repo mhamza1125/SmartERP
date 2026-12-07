@@ -1574,10 +1574,14 @@ class TransactionController extends Controller
     {
         $this->authorize('delete', Transaction::class);
 
+        // A view page's Delete button names its list (?return=expense): the record's own page is gone
+        $lists = ['transaction', 'ePayment', 'vPayment', 'cPayment', 'oPayment', 'expense', 'generalVoucher'];
+        $return = in_array(request()->query('return'), $lists, true) ? request()->query('return') : 'transaction';
+
         return $this->runDeletion(
             $this->transactionRepository->deletionImpact($id),
             fn () => $this->transactionRepository->delete($id),
-            route('transaction')
+            route($return)
         );
     }
 }

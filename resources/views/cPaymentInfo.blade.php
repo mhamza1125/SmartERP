@@ -14,6 +14,7 @@
                 </a>
                 <a href="{{ route('vPayment') }}" class="btn btn-primary">Back</a>
                 @if(auth()->user()->can('edit', App\Models\Transaction::class))<a href="{{ route('transaction.editCPayment', $transaction['transaction_id']) }}" class="btn btn-primary">Edit</a>@endif
+                @include('transactionDeleteButton', ['return' => 'cPayment'])
               </div>
             </div>
           </div>

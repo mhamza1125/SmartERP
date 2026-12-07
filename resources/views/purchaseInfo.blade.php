@@ -45,6 +45,11 @@
                 @endif
                 @can('create', App\Models\Receive::class)<a href="{{ route('receive.add', $purchase['purchase_id']) }}" class="btn btn-primary">Receive</a>@endcan
                 @include('purchasePayButton', ['vendorId' => $purchase['vendor_id'], 'vendorType' => $purchase['vendor_type'] ?? 0, 'purchaseId' => $purchase['purchase_id']])
+                @if(isset($process))
+                  @can('delete', App\Models\Material::class)@include('deleteButton', ['url' => route('mprocess.destroy', $purchase['purchase_id']), 'check' => route('mprocess.deleteCheck', $purchase['purchase_id']), 'label' => 'Material processing ' . $purchase['purchase_no'], 'class' => 'btn btn-danger', 'text' => '<i class="fas fa-trash"></i> Delete'])@endcan
+                @else
+                  @can('delete', App\Models\Purchase::class)@include('deleteButton', ['url' => route('purchase.destroy', $purchase['purchase_id']), 'check' => route('purchase.deleteCheck', $purchase['purchase_id']), 'label' => 'Purchase ' . $purchase['purchase_no'], 'class' => 'btn btn-danger', 'text' => '<i class="fas fa-trash"></i> Delete'])@endcan
+                @endif
               </div>
             </div>
           </div>

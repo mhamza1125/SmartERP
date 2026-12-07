@@ -18,6 +18,7 @@
               <a href="{{ route('payroll.slips', $payroll->month) }}" class="btn btn-primary" target="_blank" title="Salary slip of every employee this month"><i class="fas fa-file-alt"></i> Print All Salary Slips</a>
               @can('payroll_edit', App\Models\User::class)<a href="{{ route('payroll.edit', $payroll->month) }}" class="btn btn-warning"><i class="fas fa-edit"></i> Edit</a>@endcan
               <a href="{{ route('payroll.index') }}" class="btn btn-secondary">Back</a>
+              @can('payroll_delete', App\Models\User::class)@include('deleteButton', ['url' => route('payroll.destroy', $payroll->month), 'check' => route('payroll.deleteCheck', $payroll->month), 'label' => 'Payroll ' . $payroll->month, 'class' => 'btn btn-danger', 'text' => '<i class="fas fa-trash"></i> Delete'])@endcan
             </div>
           </div>
           <div class="card-body payroll-sheet">

@@ -69,6 +69,7 @@
                 </div>
               </div>
               <a href="{{ route('ptc') }}" class="btn btn-primary">Back</a>
+              @can('delete', App\Models\Stock::class)@include('deleteButton', ['url' => route('stock.destroy', $ptc->stock_id), 'check' => route('stock.deleteCheck', $ptc->stock_id), 'label' => 'PTC ' . $ptc->stock_no, 'class' => 'btn btn-danger', 'text' => '<i class="fas fa-trash"></i> Delete'])@endcan
             </div>
           </div>
           <div class="card-body ptc-page">
