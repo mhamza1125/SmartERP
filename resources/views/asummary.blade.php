@@ -48,11 +48,11 @@
                     <th>Monthly Salary</th>
                     <th>Salary Advance</th>
                     <th>Remaining</th>
-                    <th class="text-right">Late (Hours)</th>
+                    <th class="text-right">Short (Hours)</th>
                     <th class="text-right">Overtime (Hours)</th>
                     <th>Absents</th>
                     <th title="Company holidays (HR / Payroll > Work Holidays): paid, not absent">Paid Holidays</th>
-                    <th>Single Attendance</th>
+                    <th>Hold (one punch)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -67,11 +67,11 @@
                       <td>{{ number_format($data['SALARY'], 2) }}</td>
                       <td>{{ number_format($debit, 2) }}</td>
                       <td>{{ number_format($data['SALARY'] - $debit, 2) }}</td>
-                      <td class="text-right">{{ $data['TOTAL_LATE'] }}</td>
+                      <td class="text-right">{{ $data['TOTAL_SHORT'] }}</td>
                       <td class="text-right">{{ $data['TOTAL_OVERTIME'] }}</td>
                       <td>{{ $data['TOTAL_ABSENTS'] }}</td>
                       <td>{{ $data['TOTAL_HOLIDAYS'] }}</td>
-                      <td>{{ $data['TOTAL_SINGLE_ATTENDANCE'] }}</td>
+                      <td>{{ $data['TOTAL_HOLD'] }}</td>
                     </tr>
                   @endforeach
                 </tbody>
@@ -82,11 +82,11 @@
                     <th>Monthly Salary</th>
                     <th>Salary Advance</th>
                     <th>Remaining</th>
-                    <th class="text-right">Late (Hours)</th>
+                    <th class="text-right">Short (Hours)</th>
                     <th class="text-right">Overtime (Hours)</th>
                     <th>Absents</th>
                     <th title="Company holidays (HR / Payroll > Work Holidays): paid, not absent">Paid Holidays</th>
-                    <th>Single Attendance</th>
+                    <th>Hold (one punch)</th>
                   </tr>
                 </tfoot>
               </table>

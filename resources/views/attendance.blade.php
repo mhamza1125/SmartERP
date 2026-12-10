@@ -48,15 +48,15 @@
               </div>
             </div>
             @if($summary)
-              {{-- Totals of the selected period (Worked = check-in to check-out, break not taken off) --}}
+              {{-- Totals of the selected period: the same figures the payroll sheet takes (AttendanceRepository::periodSummary) --}}
               <div class="row mb-3">
                 @foreach([
-                  ['Working Days', $summary['working_days'], $summary['off_days'].' Sundays / holidays off'],
-                  ['Present', $summary['present'], $summary['single'] ? $summary['single'].' single punch' : 'both punches'],
+                  ['Working Days', $summary['working_days'], $summary['off_days'].' Sundays / holidays off'.($summary['off_days_worked'] ? ' ('.$summary['off_days_worked'].' worked)' : '')],
+                  ['Present', $summary['present'], $summary['hold'] ? $summary['hold'].' on hold (one punch)' : 'both punches'],
                   ['Absent', $summary['absent'], 'no punch'],
-                  ['Worked (Hours)', $summary['worked_hours'], 'check-in to check-out'],
-                  ['Late (Hours)', $summary['late_hours'], 'In '.$summary['late_in_hours'].' + Early out '.$summary['early_out_hours'].' · '.$summary['late_days'].' days'],
-                  ['Overtime (Hours)', $summary['overtime_hours'], $summary['overtime_days'].' days'],
+                  ['Counted Hrs', $summary['counted_hours'], 'duty '.$summary['duty_hours'].' h'],
+                  ['Short Hrs', $summary['short_hours'], $summary['short_days'].' days · late-in '.$summary['late_in'].' min'],
+                  ['Overtime Hrs', $summary['overtime_hours'], $summary['overtime_days'].' days'],
                 ] as [$label, $value, $note])
                   <div class="col-6 col-md-2">
                     <div class="border rounded p-2 h-100">
@@ -67,6 +67,12 @@
                   </div>
                 @endforeach
               </div>
+              <p class="small text-muted">
+                Duty is 8 hours a day; the rest of the department's Work In to Work Out is the break. Counted = check-out minus the later of
+                check-in or duty start, minus the break (coming early never counts). Short = hours under 8; overtime = hours over 8, netted
+                within the same day. Sundays and holidays worked are all overtime. Hold = one punch only: paid, not counted until corrected.
+                Seconds of each punch are dropped; totals are added in minutes.
+              </p>
             @endif
             <div class="row">
               <div class="col-md-12">
@@ -76,8 +82,8 @@
                       @if(!empty($dfrom) && !empty($dto) && $selectedEmployee !== '')
                         <tr>
                           <th colspan="2"><b>{{ $selectedEmployee }}</b></th>
-                          <th colspan="3"><b>Date From:</b> {{ formatDate($dfrom) }}</th>
-                          <th colspan="3"><b>Date To:</b> {{ formatDate($dto) }}</th>
+                          <th colspan="4"><b>Date From:</b> {{ formatDate($dfrom) }}</th>
+                          <th colspan="4"><b>Date To:</b> {{ formatDate($dto) }}</th>
                         </tr>
                       @endif
                       <tr>
@@ -85,39 +91,42 @@
                         <th>Date</th>
                         <th>Check In</th>
                         <th>Check Out</th>
-                        <th class="text-right">Worked (Hours)</th>
-                        <th class="text-right">Late (Hours)</th>
-                        <th class="text-right">Overtime (Hours)</th>
+                        <th class="text-right">Duty Hrs</th>
+                        <th class="text-right">Counted Hrs</th>
+                        <th class="text-right">Late-in (min)</th>
+                        <th class="text-right">Short Hrs</th>
+                        <th class="text-right">Overtime Hrs</th>
                         <th>Status</th>
                       </tr>
                     </thead>
                     <tbody>
                       @if(isset($rows) && count($rows) > 0)
+                        @php $hrs = fn ($minutes) => $minutes ? number_format($minutes / 60, 2) : '-'; @endphp
                         @foreach($rows as $row)
+                            @php
+                              $color = in_array($row['DETAIL'], ['Absent', 'Hold'], true) ? '#FC544B' : ($row['HOLIDAY'] === '1' ? '#3ABAF4' : '#54CA68');
+                            @endphp
                             <tr>
                               <td>{{ $loop->iteration }}</td>
                               <td data-order="{{ $row['DATE'] }}">{{ formatDate($row['DATE']) }}</td>
                               <td>{{ $row['CHECKIN'] !== 'N/A' ? date('h:i A', strtotime($row['CHECKIN'])) : $row['CHECKIN'] }}</td>
                               <td>{{ $row['CHECKOUT'] !== 'N/A' ? date('h:i A', strtotime($row['CHECKOUT'])) : $row['CHECKOUT'] }}</td>
-                              <td class="text-right">{{ $row['WORKED'] ?? 'N/A' }}</td>
-                              <td class="text-right" data-export="{{ $row['LATE_MINUTES'] }}">
-                                {{ $row['LATE_MINUTES'] }}
-                                @if(($row['EARLY_OUT_VALUE'] ?? 0) > 0)
-                                  {{-- late time = late check-in + early check-out --}}
-                                  <small class="d-block text-muted no-export">In {{ number_format(($row['LATE_IN_VALUE'] ?? 0) / 60, 2) }} + Early out {{ number_format($row['EARLY_OUT_VALUE'] / 60, 2) }}</small>
-                                @endif
-                              </td>
-                              <td class="text-right">{{ $row['OVERTIME'] }}</td>
+                              <td class="text-right">{{ $hrs($row['DUTY_VALUE']) }}</td>
+                              <td class="text-right">{{ $hrs($row['COUNTED_VALUE']) }}</td>
+                              <td class="text-right">{{ $row['LATE_IN_VALUE'] ?: '-' }}</td>
+                              <td class="text-right">{{ $hrs($row['SHORT_VALUE']) }}</td>
+                              <td class="text-right">{{ $hrs($row['OVERTIME_VALUE']) }}</td>
                               <td>
-                                <span style="color: {{ $row['DETAIL'] == 'Absent' || $row['DETAIL'] == 'Single Attendance' ? '#FC544B' : ($row['DETAIL'] == 'Holiday' ? '#3ABAF4' : '#54CA68') }}">
-                                  {{ $row['DETAIL'] }}{{ ! empty($row['HOLIDAY_NAME']) ? ' - ' . $row['HOLIDAY_NAME'] : '' }}
+                                <span style="color: {{ $color }}">
+                                  {{ $row['DETAIL'] }}{{ ! empty($row['HOLIDAY_NAME']) && $row['DETAIL'] !== 'Sunday' ? ' - ' . $row['HOLIDAY_NAME'] : '' }}
                                 </span>
+                                @if($row['NOTE'])<small class="d-block text-muted">{{ $row['NOTE'] }}</small>@endif
                               </td>
                             </tr>
                         @endforeach
                       @else
                         <tr>
-                          <td colspan="8">{{ empty($dfrom) || ! $eid ? 'Choose an employee and a date range, then press Filter.' : 'No attendance records found for this selection.' }}</td>
+                          <td colspan="10">{{ empty($dfrom) || ! $eid ? 'Choose an employee and a date range, then press Filter.' : 'No attendance records found for this selection.' }}</td>
                         </tr>
                       @endif
                     </tbody>
@@ -126,10 +135,12 @@
                         <tr>
                           <th></th>
                           <th>Total</th>
-                          <th>{{ $summary['present'] }} present · {{ $summary['single'] }} single</th>
+                          <th>{{ $summary['present'] }} present · {{ $summary['hold'] }} hold</th>
                           <th>{{ $summary['absent'] }} absent</th>
-                          <th class="text-right">{{ $summary['worked_hours'] }}</th>
-                          <th class="text-right">{{ $summary['late_hours'] }}</th>
+                          <th class="text-right">{{ $summary['duty_hours'] }}</th>
+                          <th class="text-right">{{ $summary['counted_hours'] }}</th>
+                          <th class="text-right">{{ $summary['late_in'] }}</th>
+                          <th class="text-right">{{ $summary['short_hours'] }}</th>
                           <th class="text-right">{{ $summary['overtime_hours'] }}</th>
                           <th>{{ $summary['off_days'] }} off days</th>
                         </tr>
@@ -139,9 +150,11 @@
                           <th>Date</th>
                           <th>Check In</th>
                           <th>Check Out</th>
-                          <th class="text-right">Worked (Hours)</th>
-                          <th class="text-right">Late (Hours)</th>
-                          <th class="text-right">Overtime (Hours)</th>
+                          <th class="text-right">Duty Hrs</th>
+                          <th class="text-right">Counted Hrs</th>
+                          <th class="text-right">Late-in (min)</th>
+                          <th class="text-right">Short Hrs</th>
+                          <th class="text-right">Overtime Hrs</th>
                           <th>Status</th>
                         </tr>
                       @endif

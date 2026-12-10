@@ -10,6 +10,9 @@ use RuntimeException;
 
 class AttendanceRepository implements GlobalInterface
 {
+    /** Duty per day for everyone: 8 hours (user decision 2026-12-10); the rest of Work In - Work Out is break. */
+    public const DUTY_MINUTES = 480;
+
     /**
      * Attendance is read from the machine (dailyAttendance / monthTotals); there are no stored rows
      * to list or change. Working hours come from the department heads (departmentHours()).
@@ -159,13 +162,15 @@ class AttendanceRepository implements GlobalInterface
             $db = new PDO("odbc:DRIVER={Microsoft Access Driver (*.mdb, *.accdb)}; DBQ={$path}; Uid=; Pwd=;");
             $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
-            $sql = 'SELECT USERINFO.Badgenumber AS badge, CHECKINOUT.CHECKTIME AS checktime, CHECKINOUT.CHECKTYPE AS checktype
+            $sql = 'SELECT CHECKINOUT.USERID AS userid, USERINFO.Badgenumber AS badge, CHECKINOUT.CHECKTIME AS checktime,
+                           CHECKINOUT.CHECKTYPE AS checktype, CHECKINOUT.VERIFYCODE AS verifycode, CHECKINOUT.sn AS sn
                     FROM CHECKINOUT INNER JOIN USERINFO ON CHECKINOUT.USERID = USERINFO.USERID
                     WHERE CHECKINOUT.CHECKTIME >= ? AND CHECKINOUT.CHECKTIME < ?
                     ORDER BY CHECKINOUT.CHECKTIME';
             $stmt = $db->prepare($sql);
             $stmt->execute([$from, $to]);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $deleted = $this->deletedPunches($db, $from, $to);
         } catch (\PDOException $e) {
             Log::error('Attendance database read failed: '.$e->getMessage(), ['path' => $status['path']]);
 
@@ -183,14 +188,43 @@ class AttendanceRepository implements GlobalInterface
             if ($wanted !== null && ! isset($wanted[$badge])) {
                 continue;
             }
+            $time = Carbon::parse($time)->format('Y-m-d H:i:s');
+            if (isset($deleted[$row['userid'].'|'.$time])) {
+                continue; // deleted in the attendance software
+            }
             $punches[] = [
                 'badge' => $badge,
-                'time' => Carbon::parse($time)->format('Y-m-d H:i:s'),
+                'time' => $time,
                 'type' => strtoupper(trim((string) ($row['checktype'] ?? ''))),
+                // Added by hand in the attendance software (Append Log): no device serial, verify code 0
+                'manual' => trim((string) ($row['sn'] ?? '')) === '' && (string) ($row['verifycode'] ?? '') === '0',
             ];
         }
 
         return $punches;
+    }
+
+    /**
+     * Punches the attendance software marks as deleted (CHECKEXACT.ISDELETE), keyed "USERID|Y-m-d H:i:s".
+     * CHECKEXACT is the software's log of manual changes; its added punches (ISADD) are also written
+     * to CHECKINOUT, so only deletions need it. Missing table (other software versions): none.
+     */
+    private function deletedPunches(PDO $db, string $from, string $to): array
+    {
+        try {
+            $stmt = $db->prepare('SELECT USERID, CHECKTIME FROM CHECKEXACT WHERE ISDELETE = 1 AND CHECKTIME >= ? AND CHECKTIME < ?');
+            $stmt->execute([$from, $to]);
+        } catch (\PDOException $e) {
+            return [];
+        }
+        $deleted = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            if (! empty($row['CHECKTIME']) && strtotime($row['CHECKTIME']) !== false) {
+                $deleted[$row['USERID'].'|'.Carbon::parse($row['CHECKTIME'])->format('Y-m-d H:i:s')] = true;
+            }
+        }
+
+        return $deleted;
     }
 
     /**
@@ -275,12 +309,12 @@ class AttendanceRepository implements GlobalInterface
     }
 
     /**
-     * A month's attendance per employee from the machine, for the payroll sheet (dailyAttendance
-     * rules, each employee's department working hours):
-     *   late_hours / overtime_hours  (2 decimals)
+     * A month's attendance per employee from the machine, for the payroll sheet. The same daily rows
+     * as the Attendance page (processAttendanceData), added up in minutes and rounded once:
+     *   short_hours / overtime_hours  (2 decimals; short hours are deducted at the normal hourly wage)
      *   absent_days   working days (not Sunday, not a company holiday) without any punch
-     *   single_days   days with only one punch (counted as worked, shown for checking)
-     *   punched_days  days with at least one punch
+     *   hold_days     days with one punch (paid as a worked day, no short time / overtime until corrected)
+     *   punched_days  working days with at least one punch
      * Only days up to today and up to the machine's last punch (its last download) are counted, so
      * days without machine data yet are not marked absent; until = the last day counted.
      * synced = false when the machine has no punch at all in the period for these employees
@@ -301,34 +335,25 @@ class AttendanceRepository implements GlobalInterface
 
         // Count only up to the last day the machine has punches for (its last download): later
         // days have no data yet and must not count as absent
-        $lastPunchDay = collect($result['rows'])
-            ->filter(fn ($row) => in_array($row['DETAIL'], ['Present', 'Single Attendance'], true))
-            ->max('DATE');
+        $lastPunchDay = collect($result['rows'])->filter(fn ($row) => $row['PUNCHED'] ?? false)->max('DATE');
         if ($lastPunchDay && $lastPunchDay < $until->toDateString()) {
             $until = Carbon::parse($lastPunchDay);
         }
 
-        $sum = [];
-        foreach ($result['rows'] as $row) {
-            if ($row['DATE'] > $until->toDateString()) {
-                continue;
-            }
-            $day = &$sum[$row['EID']];
-            $day ??= ['late' => 0, 'overtime' => 0, 'absent' => 0, 'single' => 0, 'punched' => 0];
-            $day['late'] += (int) ($row['LATE_VALUE'] ?? 0);
-            $day['overtime'] += (int) ($row['OVERTIME_VALUE'] ?? 0);
-            $day['absent'] += $row['DETAIL'] === 'Absent' ? 1 : 0;
-            $day['single'] += $row['DETAIL'] === 'Single Attendance' ? 1 : 0;
-            $day['punched'] += in_array($row['DETAIL'], ['Present', 'Single Attendance'], true) ? 1 : 0;
-            unset($day);
-        }
-        $totals = array_map(fn ($m) => [
-            'late_hours' => round($m['late'] / 60, 2),
-            'overtime_hours' => round($m['overtime'] / 60, 2),
-            'absent_days' => $m['absent'],
-            'single_days' => $m['single'],
-            'punched_days' => $m['punched'],
-        ], $sum);
+        $totals = collect($result['rows'])
+            ->filter(fn ($row) => $row['DATE'] <= $until->toDateString())
+            ->groupBy('EID')
+            ->map(function ($rows) {
+                $s = $this->periodSummary($rows->all());
+
+                return [
+                    'short_hours' => round($s['short'] / 60, 2),
+                    'overtime_hours' => round($s['overtime'] / 60, 2),
+                    'absent_days' => $s['absent'],
+                    'hold_days' => $s['hold'],
+                    'punched_days' => $s['punched'],
+                ];
+            })->all();
 
         return [
             'totals' => $totals,
@@ -340,18 +365,29 @@ class AttendanceRepository implements GlobalInterface
     }
 
     /**
-     * One row per employee per day. Check-in = the day's first punch, check-out = its last punch.
-     * The device's IN / OUT key (CHECKTYPE) is not used for pairing because staff often press the
-     * wrong key (e.g. an evening punch recorded as IN); it only decides whether a lone punch is
-     * shown as a check-in or a check-out. Repeated punches within a few seconds count once.
+     * One row per employee per day: the single attendance calculation, used by the Attendance page,
+     * the salary summary and the payroll sheet (monthTotals). Rules (user decisions 2026-12-10):
      *
-     * Working hours per employee: their department head's Work In / Work Out time (Settings > Heads >
-     * Departments); none for a department without them (warning). Late time = check-in after the
-     * start PLUS check-out before the end (leaving early is late time too, user decision 2026-11-22);
-     * overtime = check-out after the end (an end at or before the start is the next day).
-     * Non-working days: Sundays and the company holidays (HR / Payroll > Work Holidays,
-     * WorkHolidayRepository). They are never absent; punches on them are not counted (as on Sundays).
-     * Both only on days with a check-in and a check-out (existing rule for late time).
+     *   Check-in = the day's first punch, check-out = its last punch (the device's IN / OUT key is
+     *   not used: staff often press the wrong one). Punches within a few seconds count once, but a
+     *   punch added by hand in the attendance software is never dropped (see withoutRepeats).
+     *   Times are taken in whole minutes: the seconds of each punch are dropped (as the machine
+     *   screen and the manual check sheet show them).
+     *
+     *   Duty = 8 hours a day for everyone (DUTY_MINUTES). The department's Work In / Work Out
+     *   (Settings > Heads > Departments) gives the duty start and end; the time between them beyond
+     *   8 hours is the unpaid break (09:00-18:00 = 1 h break, 09:00-17:30 = 0.5 h).
+     *     counted   = check-out - max(check-in, duty start) - break   (coming early never counts)
+     *     late-in   = max(0, check-in - duty start)                    (information only)
+     *     short     = max(0, 8 h - counted)                            (deducted at the hourly wage)
+     *     overtime  = max(0, counted - 8 h)
+     *   A late arrival made up by staying late is netted within the same day; a day never has both
+     *   short time and overtime; nothing is netted across days.
+     *
+     *   Sundays and company holidays (HR / Payroll > Work Holidays) are paid days off, never absent.
+     *   Work on them (both punches): all time from check-in to check-out is overtime.
+     *   One punch only: "Hold" - paid as a worked day, no short time or overtime until corrected.
+     *   No punch on a working day: Absent.
      */
     private function processAttendanceData(array $punches, $employees, string $dfrom, string $dto, array &$warnings): array
     {
@@ -360,6 +396,8 @@ class AttendanceRepository implements GlobalInterface
         $gap = (int) config('attendance.duplicate_punch_seconds', 120);
         $departmentHours = $this->departmentHours();
         $holidays = app(WorkHolidayRepository::class)->holidaysBetween($dfrom, $dto);
+        // A punch / duty time in whole minutes (seconds dropped)
+        $minute = fn (string $dateTime) => intdiv(strtotime(substr($dateTime, 0, 16).':00'), 60);
 
         // [badge][date] => punches of that day, in time order
         $byDay = [];
@@ -367,110 +405,92 @@ class AttendanceRepository implements GlobalInterface
             $byDay[$punch['badge']][substr($punch['time'], 0, 10)][] = $punch;
         }
 
-        // Employees whose department has no Work In / Work Out times (no late time / overtime)
+        // Employees whose department has no Work In / Work Out times (no short time / overtime)
         $missingHours = [];
 
         foreach ($dateRange as $date) {
-            $isSunday = $this->isSunday($date);
             $holidayName = $holidays[$date] ?? null;
+            $offDay = $this->isSunday($date) ? 'Sunday' : ($holidayName !== null ? 'Holiday' : null);
 
             foreach ($employees as $employee) {
                 $badge = $this->normalizeBadge($employee->attendance_id);
-                $base = [
+                $dayPunches = $this->withoutRepeats($byDay[$badge][$date] ?? [], $gap);
+                [$checkin, $checkout] = $this->inAndOut($dayPunches);
+                $row = [
                     'USERID' => $badge,
                     'ENO' => $employee->employee_no,
                     'EID' => $employee->employee_id,
                     'NAME' => $employee->name,
                     'SALARY' => $employee->salary,
                     'DATE' => $date,
-                    'CHECKIN' => 'N/A',
-                    'CHECKOUT' => 'N/A',
-                    'LATE_MINUTES' => 'N/A',
-                    'LATE_VALUE' => 0,
-                    'LATE_IN_VALUE' => 0,
-                    'EARLY_OUT_VALUE' => 0,
-                    'OVERTIME' => 'N/A',
-                    'OVERTIME_VALUE' => 0,
-                    'WORKED' => 'N/A',
-                    'WORKED_VALUE' => 0,
-                ];
-
-                if ($isSunday) {
-                    $rows[] = $base + ['DETAIL' => 'Sunday', 'HOLIDAY' => '1', 'HOLIDAY_NAME' => $holidayName];
-
-                    continue;
-                }
-                if ($holidayName !== null) {
-                    // Company holiday: a paid day off for everyone, never absent
-                    $rows[] = $base + ['DETAIL' => 'Holiday', 'HOLIDAY' => '1', 'HOLIDAY_NAME' => $holidayName];
-
-                    continue;
-                }
-
-                $dayPunches = $this->withoutRepeats($byDay[$badge][$date] ?? [], $gap);
-                if (empty($dayPunches)) {
-                    $rows[] = $base + ['DETAIL' => 'Absent', 'HOLIDAY' => '0'];
-
-                    continue;
-                }
-
-                $first = $dayPunches[0];
-                $last = $dayPunches[count($dayPunches) - 1];
-                if (count($dayPunches) >= 2) {
-                    $checkin = $first['time'];
-                    $checkout = $last['time'];
-                } elseif ($first['type'] === 'O') {
-                    $checkin = null;
-                    $checkout = $first['time'];
-                } else {
-                    $checkin = $first['time'];
-                    $checkout = null;
-                }
-
-                // Late time and overtime: only on days with both punches (existing rule)
-                $lateMinutes = 0;      // late check-in + early check-out
-                $lateInMinutes = 0;
-                $earlyOutMinutes = 0;
-                $overtimeMinutes = 0;
-                // Time between check-in and check-out (break not taken off)
-                $workedMinutes = $checkin && $checkout
-                    ? max(0, intdiv(Carbon::parse($checkout)->getTimestamp() - Carbon::parse($checkin)->getTimestamp(), 60))
-                    : 0;
-                if ($checkin && $checkout) {
-                    $department = $departmentHours->get($employee->department_id);
-                    $startTime = $department->work_start_time ?? null;
-                    $endTime = $department->work_end_time ?? null;
-                    if ($startTime) {
-                        $start = Carbon::parse($date.' '.$startTime);
-                        $lateInMinutes = max(0, intdiv(Carbon::parse($checkin)->getTimestamp() - $start->getTimestamp(), 60));
-                    }
-                    if ($endTime) {
-                        $end = Carbon::parse($date.' '.$endTime);
-                        if ($startTime && $end->lte(Carbon::parse($date.' '.$startTime))) {
-                            $end->addDay(); // night shift ends the next day
-                        }
-                        $overtimeMinutes = max(0, intdiv(Carbon::parse($checkout)->getTimestamp() - $end->getTimestamp(), 60));
-                        $earlyOutMinutes = max(0, intdiv($end->getTimestamp() - Carbon::parse($checkout)->getTimestamp(), 60));
-                    }
-                    $lateMinutes = $lateInMinutes + $earlyOutMinutes;
-                    if (! $startTime || ! $endTime) {
-                        $missingHours[$employee->employee_id] = $employee->name;
-                    }
-                }
-
-                $rows[] = array_merge($base, [
                     'CHECKIN' => $checkin ?? 'N/A',
                     'CHECKOUT' => $checkout ?? 'N/A',
-                    'LATE_MINUTES' => $this->hours($lateMinutes),
-                    'LATE_VALUE' => $lateMinutes,
-                    'LATE_IN_VALUE' => $lateInMinutes,
-                    'EARLY_OUT_VALUE' => $earlyOutMinutes,
-                    'OVERTIME' => $this->hours($overtimeMinutes),
-                    'OVERTIME_VALUE' => $overtimeMinutes,
-                    'WORKED' => $checkin && $checkout ? $this->hours($workedMinutes) : 'N/A',
-                    'WORKED_VALUE' => $workedMinutes,
-                    'DETAIL' => $checkin && $checkout ? 'Present' : 'Single Attendance',
-                    'HOLIDAY' => '0',
+                    'DUTY_VALUE' => 0,      // minutes of duty that day (0 on days off)
+                    'COUNTED_VALUE' => 0,   // minutes counted as worked
+                    'LATE_IN_VALUE' => 0,   // minutes late at check-in (information only)
+                    'SHORT_VALUE' => 0,     // minutes short of the duty
+                    'OVERTIME_VALUE' => 0,  // minutes of overtime
+                    'PUNCHED' => ! empty($dayPunches),
+                    'HOLIDAY' => $offDay ? '1' : '0',
+                    'HOLIDAY_NAME' => $holidayName,
+                    'NOTE' => null,
+                ];
+                $both = $checkin && $checkout;
+
+                if ($offDay) {
+                    // Paid day off; work on it is all overtime (both punches needed)
+                    $row['DETAIL'] = $offDay;
+                    if ($both) {
+                        $row['COUNTED_VALUE'] = $row['OVERTIME_VALUE'] = max(0, $minute($checkout) - $minute($checkin));
+                        $row['NOTE'] = 'Worked: all overtime';
+                    } elseif ($row['PUNCHED']) {
+                        $row['NOTE'] = 'One punch: not counted (hold)';
+                    }
+                    $rows[] = $row;
+
+                    continue;
+                }
+
+                if (! $row['PUNCHED']) {
+                    $rows[] = $row + ['DETAIL' => 'Absent'];
+
+                    continue;
+                }
+                if (! $both) {
+                    // One punch: paid, no short time / overtime until the punch is corrected
+                    $row['NOTE'] = 'One punch: correct it in the attendance software';
+                    $rows[] = $row + ['DETAIL' => 'Hold'];
+
+                    continue;
+                }
+
+                $department = $departmentHours->get($employee->department_id);
+                $startTime = $department->work_start_time ?? null;
+                $endTime = $department->work_end_time ?? null;
+                if (! $startTime || ! $endTime) {
+                    $missingHours[$employee->employee_id] = $employee->name;
+                    $row['NOTE'] = 'Department has no Work In / Work Out';
+                    $rows[] = $row + ['DETAIL' => 'Present'];
+
+                    continue;
+                }
+
+                $dutyStart = $minute($date.' '.$startTime);
+                $dutyEnd = $minute($date.' '.$endTime);
+                if ($dutyEnd <= $dutyStart) {
+                    $dutyEnd += 24 * 60; // night shift ends the next day
+                }
+                $break = max(0, ($dutyEnd - $dutyStart) - self::DUTY_MINUTES);
+                $in = $minute($checkin);
+                $counted = max(0, $minute($checkout) - max($in, $dutyStart) - $break);
+
+                $rows[] = array_merge($row, [
+                    'DUTY_VALUE' => self::DUTY_MINUTES,
+                    'COUNTED_VALUE' => $counted,
+                    'LATE_IN_VALUE' => max(0, $in - $dutyStart),
+                    'SHORT_VALUE' => max(0, self::DUTY_MINUTES - $counted),
+                    'OVERTIME_VALUE' => max(0, $counted - self::DUTY_MINUTES),
+                    'DETAIL' => 'Present',
                 ]);
             }
         }
@@ -478,7 +498,7 @@ class AttendanceRepository implements GlobalInterface
         if ($missingHours) {
             $names = collect($missingHours)->values();
             $warnings[] = 'The department of '.$names->take(5)->implode(', ').($names->count() > 5 ? ' and '.($names->count() - 5).' more' : '')
-                .' has no Work In / Work Out times, so late time / overtime was not calculated for them.'
+                .' has no Work In / Work Out times, so short time / overtime was not calculated for them.'
                 .' Set them under Settings > Heads > Departments.';
         }
 
@@ -486,7 +506,26 @@ class AttendanceRepository implements GlobalInterface
     }
 
     /**
-     * Drops punches made within $gap seconds of the previous kept punch (double presses).
+     * Check-in and check-out of a day's punches: first and last; one punch is a check-in, or a
+     * check-out when the device recorded it as OUT. [checkin|null, checkout|null]
+     */
+    private function inAndOut(array $dayPunches): array
+    {
+        if (empty($dayPunches)) {
+            return [null, null];
+        }
+        $first = $dayPunches[0];
+        if (count($dayPunches) >= 2) {
+            return [$first['time'], $dayPunches[count($dayPunches) - 1]['time']];
+        }
+
+        return $first['type'] === 'O' ? [null, $first['time']] : [$first['time'], null];
+    }
+
+    /**
+     * Drops punches made within $gap seconds of the previous kept punch (double presses). A punch
+     * added by hand in the attendance software (a correction) is never dropped: it replaces a
+     * machine punch it is close to, so the corrected time is the one used.
      */
     private function withoutRepeats(array $punches, int $gap): array
     {
@@ -496,6 +535,12 @@ class AttendanceRepository implements GlobalInterface
         foreach ($punches as $punch) {
             $ts = strtotime($punch['time']);
             if ($lastTs !== null && $ts - $lastTs < $gap) {
+                $last = count($kept) - 1;
+                if (! empty($punch['manual']) && empty($kept[$last]['manual'])) {
+                    $kept[$last] = $punch;
+                    $lastTs = $ts;
+                }
+
                 continue;
             }
             $kept[] = $punch;
@@ -505,41 +550,42 @@ class AttendanceRepository implements GlobalInterface
         return $kept;
     }
 
-    /** Minutes shown as hours with 2 decimals (75 -> "1.25"), the unit used on the payroll sheet. */
     /**
-     * Totals of one employee's daily rows (processAttendanceData) for the Attendance page:
-     * day counts by status and worked / late / overtime time, in minutes and as hours (2 decimals).
-     * Off days = Sundays + company holidays.
+     * Totals of daily rows (processAttendanceData), in minutes, plus hours with 2 decimals rounded
+     * once from the minutes. Used by the Attendance page and monthTotals (the payroll sheet), so
+     * both always show the same figures. Off days = Sundays + company holidays.
      */
     public function periodSummary(array $rows): array
     {
-        $s = ['days' => 0, 'off_days' => 0, 'present' => 0, 'single' => 0, 'absent' => 0,
-            'late_days' => 0, 'overtime_days' => 0,
-            'worked' => 0, 'late' => 0, 'late_in' => 0, 'early_out' => 0, 'overtime' => 0];
+        $s = ['days' => 0, 'off_days' => 0, 'present' => 0, 'hold' => 0, 'absent' => 0, 'punched' => 0,
+            'off_days_worked' => 0, 'short_days' => 0, 'overtime_days' => 0, 'late_days' => 0,
+            'duty' => 0, 'counted' => 0, 'late_in' => 0, 'short' => 0, 'overtime' => 0];
         foreach ($rows as $row) {
             $s['days']++;
             match ($row['DETAIL']) {
                 'Sunday', 'Holiday' => $s['off_days']++,
                 'Present' => $s['present']++,
-                'Single Attendance' => $s['single']++,
+                'Hold' => $s['hold']++,
                 default => $s['absent']++,
             };
-            $s['worked'] += (int) ($row['WORKED_VALUE'] ?? 0);
-            $s['late'] += (int) ($row['LATE_VALUE'] ?? 0);
-            $s['late_in'] += (int) ($row['LATE_IN_VALUE'] ?? 0);
-            $s['early_out'] += (int) ($row['EARLY_OUT_VALUE'] ?? 0);
-            $s['overtime'] += (int) ($row['OVERTIME_VALUE'] ?? 0);
-            $s['late_days'] += ($row['LATE_VALUE'] ?? 0) > 0 ? 1 : 0;
+            $s['punched'] += ! empty($row['PUNCHED']) && $row['HOLIDAY'] !== '1' ? 1 : 0;
+            $s['off_days_worked'] += $row['HOLIDAY'] === '1' && ($row['COUNTED_VALUE'] ?? 0) > 0 ? 1 : 0;
+            foreach (['duty' => 'DUTY_VALUE', 'counted' => 'COUNTED_VALUE', 'late_in' => 'LATE_IN_VALUE', 'short' => 'SHORT_VALUE', 'overtime' => 'OVERTIME_VALUE'] as $key => $field) {
+                $s[$key] += (int) ($row[$field] ?? 0);
+            }
+            $s['short_days'] += ($row['SHORT_VALUE'] ?? 0) > 0 ? 1 : 0;
             $s['overtime_days'] += ($row['OVERTIME_VALUE'] ?? 0) > 0 ? 1 : 0;
+            $s['late_days'] += ($row['LATE_IN_VALUE'] ?? 0) > 0 ? 1 : 0;
         }
         $s['working_days'] = $s['days'] - $s['off_days'];
-        foreach (['worked', 'late', 'late_in', 'early_out', 'overtime'] as $key) {
+        foreach (['duty', 'counted', 'short', 'overtime'] as $key) {
             $s[$key.'_hours'] = $this->hours($s[$key]);
         }
 
         return $s;
     }
 
+    /** Minutes shown as hours with 2 decimals (75 -> "1.25"), the unit used on the payroll sheet. */
     public function hours($minutes): string
     {
         return number_format((int) $minutes / 60, 2);

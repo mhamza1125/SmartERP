@@ -49,7 +49,7 @@
         @endif
         <div class="slip-line"><span>Absent Days</span><span class="val">{{ $num(max(0, $item->total_working_days - $item->actual_working_days - $item->paid_leaves - (float) $item->paid_holidays)) }}</span></div>
         <div class="slip-line"><span>Overtime Hours</span><span class="val">{{ number_format((float) $item->overtime_hours, 2) }}</span></div>
-        <div class="slip-line"><span>Late Time</span><span class="val">{{ $lateTime }}</span></div>
+        <div class="slip-line"><span>Short Time</span><span class="val">{{ $lateTime }}</span></div>
     </div>
     <div class="slip-box">
         <div class="slip-box__title">Earnings</div>
@@ -60,7 +60,7 @@
     </div>
     <div class="slip-box">
         <div class="slip-box__title">Deductions</div>
-        <div class="slip-line"><span>Late Deduction <small>{{ $lateTime }}</small></span><span class="val">{{ number_format($item->late_deduction, 2) }}</span></div>
+        <div class="slip-line"><span>Short Time Deduction <small>{{ $lateTime }}</small></span><span class="val">{{ number_format($item->late_deduction, 2) }}</span></div>
         <div class="slip-line"><span>Temporary Advance</span><span class="val">{{ number_format($item->temp_advance, 2) }}</span></div>
         <div class="slip-line"><span>Fixed Advance Deduction</span><span class="val">{{ number_format($item->fixed_advance_deduction, 2) }}</span></div>
         <div class="slip-line total"><span>Total Deductions</span><span class="val">{{ number_format($deductions, 2) }}</span></div>

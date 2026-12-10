@@ -30,7 +30,7 @@
                 <div><span class="ptc-fact-label">Payment Date</span><span class="ptc-fact-value">{{ formatDate($payroll->payment_date) }}</span></div>
                 <div><span class="ptc-fact-label">Paid From</span><span class="ptc-fact-value">{{ $accountName }}</span></div>
                 <div><span class="ptc-fact-label">Overtime Rate</span><span class="ptc-fact-value">{{ $num($payroll->overtime_multiplier) }}x hourly wage</span></div>
-                <div><span class="ptc-fact-label">Late Deduction</span><span class="ptc-fact-value">{{ $num($payroll->late_multiplier) }}x hourly wage</span></div>
+                <div><span class="ptc-fact-label">Short Time Deduction</span><span class="ptc-fact-value">{{ $num($payroll->late_multiplier) }}x hourly wage</span></div>
                 <div><span class="ptc-fact-label">Employees</span><span class="ptc-fact-value">{{ $items->count() }}</span></div>
                 <div><span class="ptc-fact-label">Total Payable</span><span class="ptc-fact-value">{{ number_format($items->sum('net_salary'), 2) }}</span></div>
               </div>
@@ -48,7 +48,7 @@
                     <th colspan="5" class="group">Attendance (days)</th>
                     <th rowspan="2" class="num">Salary for Days</th>
                     <th colspan="3" class="group">Overtime</th>
-                    <th colspan="2" class="group">Late</th>
+                    <th colspan="2" class="group">Short Time</th>
                     <th rowspan="2" class="num">Temp. Advance</th>
                     <th colspan="3" class="group">Fixed Advance (Loan)</th>
                     <th rowspan="2" class="num">Total Salary</th>

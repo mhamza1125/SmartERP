@@ -93,9 +93,9 @@
                                     </div>
                                     <div class="col-md-4">
                                         <div class="form-group">
-                                            <label>Late Deduction <small class="text-muted">(x normal hourly wage)</small></label>
-                                            <input type="number" step="0.01" min="0" max="10" class="form-control" name="late_multiplier" value="{{ old('late_multiplier', $company->late_multiplier ?? 1) }}">
-                                            <small class="form-text text-muted">Late hours are deducted at this rate</small>
+                                            <label>Short Time Deduction</label>
+                                            <input type="text" class="form-control" value="1x normal hourly wage" readonly>
+                                            <small class="form-text text-muted">Hours under the 8-hour duty are deducted at the normal hourly wage</small>
                                         </div>
                                     </div>
                                     <div class="col-md-4">

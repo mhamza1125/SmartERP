@@ -81,9 +81,10 @@
                          value="{{ old('overtime_multiplier', $num($period['overtime_multiplier'])) }}" required>
                 </div>
                 <div class="form-group">
-                  <label>Late Deduction <small class="text-muted">x hourly wage</small></label>
-                  <input type="number" step="0.01" min="0" max="10" class="form-control js-period" name="late_multiplier" id="late_multiplier"
-                         value="{{ old('late_multiplier', $num($period['late_multiplier'])) }}" required>
+                  <label>Short Time Deduction <small class="text-muted">x hourly wage</small></label>
+                  {{-- Fixed: short time is deducted at the normal hourly wage (user decision 2026-12-10) --}}
+                  <input type="number" step="0.01" min="0" class="form-control js-period" name="late_multiplier" id="late_multiplier" value="1" readonly tabindex="-1"
+                         title="Short time is deducted at the normal hourly wage">
                 </div>
                 <div class="form-group payroll-header__wide">
                   <label>Pay From (Bank / Cash) <span class="text-danger">*</span></label>
@@ -154,9 +155,11 @@
                     <li><strong>Total</strong> = the month's working days (Sundays left out). Holidays stay inside it, so do not lower it for holidays.</li>
                     <li><strong>Worked</strong> = days actually present. <strong>Paid days</strong> = Worked + Leaves + Holidays; at Paid = Total the employee gets the full gross salary.</li>
                     <li><strong>Absent</strong> = Total - Paid days; only absent days are deducted. Leaves and holidays never are.</li>
-                    <li><strong>Overtime / Late</strong> are in hours, at gross / Total days / hours per day (the department's Work In to Work Out minus break, Settings &gt; Heads &gt; Departments). A department without times shows "No working hours" and gets no overtime / late.</li>
-                    <li>Machine figures: absent = a working day without any punch; a single punch counts as worked.</li>
-                    <li>Temp. Advance and Loan come from the employee's Give Loan entries (Loan is read-only). Overtime / late rates default from @if(auth()->user()->can('access', App\Models\Settings::class))<a href="{{ route('company') }}">Settings &gt; Company</a>@else Settings &gt; Company @endif.</li>
+                    <li><strong>Hourly wage</strong> = gross / Total days / 8 (duty is 8 hours a day for everyone; the rest of the department's Work In to Work Out is the break).</li>
+                    <li><strong>Overtime</strong> = hours worked beyond the 8-hour duty in a day, at hourly wage x the overtime rate. A late arrival made up the same day is not overtime. Work on a Sunday or holiday is all overtime.</li>
+                    <li><strong>Short</strong> = hours under the 8-hour duty in a day (late arrival or early leave not made up), deducted at the normal hourly wage.</li>
+                    <li>Machine figures: absent = a working day without any punch. <strong>Hold</strong> = one punch only: paid as a worked day, no overtime / short time until corrected.</li>
+                    <li>Temp. Advance and Loan come from the employee's Give Loan entries (Loan is read-only). The overtime rate defaults from @if(auth()->user()->can('access', App\Models\Settings::class))<a href="{{ route('company') }}">Settings &gt; Company</a>@else Settings &gt; Company @endif.</li>
                   </ul>
                 </div>
               </div>
@@ -171,7 +174,7 @@
                       <th colspan="6" class="group">Attendance (days)</th>
                       <th rowspan="2" class="num">Salary for Days</th>
                       <th colspan="3" class="group">Overtime</th>
-                      <th colspan="2" class="group">Late</th>
+                      <th colspan="2" class="group" title="Hours under the 8-hour duty (late arrival / early leave not made up the same day)">Short Time</th>
                       <th rowspan="2" class="num">Temp. Advance</th>
                       <th colspan="3" class="group">Fixed Advance (Loan)</th>
                       <th rowspan="2" class="num">Total Salary</th>
@@ -207,17 +210,17 @@
                           <strong>{{ $row->employee->name }}</strong>
                           <div class="small text-muted">{{ $row->employee->employee_no }}{{ $row->employee->designation ? ' · ' . $row->employee->designation : '' }}</div>
                           @php $hrs = $row->hours_per_day; @endphp
-                          @if($hrs['hours'])
+                          @if($hrs['source'] !== 'missing')
                             <div class="small text-muted"
-                                 title="Department Work In {{ $hrs['from'] }} to Work Out {{ $hrs['to'] }} minus {{ App\Repositories\HeadRepository::breakLabel($hrs['break']) }}">
+                                 title="8-hour duty; department Work In {{ $hrs['from'] }} to Work Out {{ $hrs['to'] }} with {{ App\Repositories\HeadRepository::breakLabel($hrs['break']) }} break">
                               {{ $num($hrs['hours']) }} hrs/day ({{ $hrs['from'] }}–{{ $hrs['to'] }}{{ $hrs['break'] ? ', break ' . App\Repositories\HeadRepository::breakLabel($hrs['break']) : '' }})
                               @if($row->saved_hours_per_day !== null && abs($row->saved_hours_per_day - $hrs['hours']) > 0.001)
                                 <span class="text-danger" title="This line was saved with {{ $num($row->saved_hours_per_day) }} hrs/day; saving again uses {{ $num($hrs['hours']) }}">· saved {{ $num($row->saved_hours_per_day) }}</span>
                               @endif
                             </div>
                           @else
-                            <div class="small text-danger" title="Set Work In / Work Out (and break) for the department under Settings > Heads > Departments">
-                              No working hours: department has no Work In / Out
+                            <div class="small text-danger" title="Set Work In / Work Out for the department under Settings > Heads > Departments">
+                              8 hrs/day · department has no Work In / Out: no overtime / short time from the machine
                             </div>
                           @endif
                         </td>
@@ -228,7 +231,7 @@
                             @if($row->attendance['punched_days'] === 0)
                               <small class="d-block text-danger text-nowrap" title="The machine has no punch of this employee this month">No punches</small>
                             @else
-                              <small class="d-block text-muted text-nowrap" title="Absent days (no punch) on the attendance machine{{ $row->attendance['single_days'] ? '; single-punch days are counted as worked' : '' }}">Att. {{ $row->attendance['absent_days'] }} absent{!! $row->attendance['single_days'] ? ' &middot; <span class="text-warning">' . $row->attendance['single_days'] . ' single</span>' : '' !!}</small>
+                              <small class="d-block text-muted text-nowrap" title="Absent days (no punch) on the attendance machine{{ $row->attendance['hold_days'] ? '; one-punch days (hold) are paid as worked' : '' }}">Att. {{ $row->attendance['absent_days'] }} absent{!! $row->attendance['hold_days'] ? ' &middot; <span class="text-warning">' . $row->attendance['hold_days'] . ' hold</span>' : '' !!}</small>
                             @endif
                           @endif
                           <small class="d-block text-danger js-worked-hint" hidden></small></td>
@@ -244,8 +247,8 @@
                           @if($row->attendance)<small class="d-block text-muted text-nowrap" title="Overtime from the attendance machine">Att. {{ number_format($row->attendance['overtime_hours'], 2) }}</small>@endif</td>
                         <td class="num js-ot-rate"></td>
                         <td class="num js-ot-amount"></td>
-                        <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="late" name="employees[{{ $id }}][late_hours]" value="{{ $field('late_hours', $num($row->late_hours)) }}" title="Total late time this month, in hours (e.g. 1.25 = 1 h 15 min)" @if($row->attendance) data-machine="{{ $row->attendance['late_hours'] }}" @endif>
-                          @if($row->attendance)<small class="d-block text-muted text-nowrap" title="Late time from the attendance machine">Att. {{ number_format($row->attendance['late_hours'], 2) }}</small>@endif</td>
+                        <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="late" name="employees[{{ $id }}][late_hours]" value="{{ $field('late_hours', $num($row->late_hours)) }}" title="Short time this month, in hours (e.g. 1.25 = 1 h 15 min): hours under the 8-hour duty" @if($row->attendance) data-machine="{{ $row->attendance['short_hours'] }}" @endif>
+                          @if($row->attendance)<small class="d-block text-muted text-nowrap" title="Short time from the attendance machine">Att. {{ number_format($row->attendance['short_hours'], 2) }}</small>@endif</td>
                         <td class="num js-late-amount"></td>
                         <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="temp" name="employees[{{ $id }}][temp_advance]" value="{{ $field('temp_advance', $num($row->temp_advance)) }}"></td>
                         <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="loan" name="employees[{{ $id }}][fixed_advance]" value="{{ $num($row->fixed_advance) }}" readonly tabindex="-1" title="Open loan from the employee's Give Loan / repayment records"></td>
@@ -319,7 +322,7 @@
         var actualInput = row.querySelector('[data-field="actual"]');
         if (actualInput.value === '') actualInput.value = round2(Math.max(0, (parseFloat(ownInput.value) || 0) - holidaysOf(row)));
         var gross = parseFloat(row.dataset.gross) || 0;
-        var hoursPerDay = parseFloat(row.dataset.hours) || 0; // the department's Work In to Work Out minus break (0 = none set)
+        var hoursPerDay = parseFloat(row.dataset.hours) || 0; // always 8: the duty (server: PayrollRepository::hoursPerDay)
         var ownDays = input('total');
         var actual = input('actual');
         var leaves = input('leaves');

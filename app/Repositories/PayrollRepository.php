@@ -15,16 +15,16 @@ use Illuminate\Validation\ValidationException;
 /**
  * Monthly payroll with a full salary breakdown per employee.
  *
- *   hourly wage            = gross / employee's total days / employee's hours per day
- *   hours per day          = the employee's department Work In to Work Out (Settings > Heads >
- *                            Departments); Settings > Company hours when the department has none
+ *   hourly wage            = gross / employee's total days / 8 (duty is 8 hours a day for everyone,
+ *                            AttendanceRepository::DUTY_MINUTES; user decision 2026-12-10)
  *   salary for days        = gross x (actual working days + paid leaves + paid holidays) / employee's total days
  *   paid holidays          = company holidays in the month, not Sundays (HR / Payroll > Work Holidays,
  *                            WorkHolidayRepository::paidHolidayDays); always worked out from the calendar
  *                            on save, never taken from the form. They stay inside the total days, so the
  *                            daily rate does not change and the holiday is paid like a worked day
  *   overtime rate          = hourly wage x overtime multiplier (Settings > Company)
- *   late deduction         = late hours x hourly wage x late multiplier
+ *   short-time deduction   = short hours x hourly wage (the normal rate, never more or less;
+ *                            stored in late_hours / late_deduction, late multiplier always 1)
  *
  * Each employee has their own total days (default: the header's). The salary is divided by it,
  * so changing one row's total days changes that employee's daily and hourly rate
@@ -128,13 +128,6 @@ class PayrollRepository implements GlobalInterface
                 // Paid holidays always come from Work Holidays (the month's own days), never from the form
                 $ownDays = ($input['total_working_days'] ?? '') === '' ? (float) $data['total_working_days'] : (float) $input['total_working_days'];
                 $input['paid_holidays'] = min($holidayDays, max(0, $ownDays));
-                // Without department hours there is no hourly wage, so overtime / late time cannot be paid / deducted
-                if (! $input['hours_per_day'] && ((float) ($input['overtime_hours'] ?? 0) > 0 || (float) ($input['late_hours'] ?? 0) > 0)) {
-                    $errors["employees.{$employeeId}.overtime_hours"] = "{$employee->name}: the department has no Work In / Work Out times, so overtime"
-                        .' and late time cannot be calculated. Set them under Settings > Heads > Departments, or enter 0.';
-
-                    continue;
-                }
                 $item = $this->calculate((float) $employee->salary, $input, $period);
                 if ($item['net_salary'] < 0) {
                     $errors["employees.{$employeeId}.fixed_advance_deduction"] = "{$employee->name}: deductions ("
@@ -225,7 +218,7 @@ class PayrollRepository implements GlobalInterface
 
         return [
             'overtime_multiplier' => (float) ($company->overtime_multiplier ?? 2),
-            'late_multiplier' => (float) ($company->late_multiplier ?? 1),
+            'late_multiplier' => 1.0, // short time at the normal hourly wage (user decision 2026-12-10)
         ];
     }
 
@@ -341,7 +334,8 @@ class PayrollRepository implements GlobalInterface
                 'hours_per_day' => $hours[$employee->employee_id],
                 'saved_hours_per_day' => $saved?->hours_per_day !== null ? (float) $saved->hours_per_day : null,
                 'overtime_hours' => (float) ($saved->overtime_hours ?? $machine['overtime_hours'] ?? 0),
-                'late_hours' => (float) ($saved->late_hours ?? $machine['late_hours'] ?? 0),
+                // Short hours (stored as late_hours): hours under the 8-hour duty, from the attendance
+                'late_hours' => (float) ($saved->late_hours ?? $machine['short_hours'] ?? 0),
                 // Attendance machine figures for the month (null: no attendance read for the employee)
                 'attendance' => $machine,
                 'temp_advance' => (float) ($saved->temp_advance ?? $this->temporaryAdvance($employee->employee_id, $month)),
@@ -429,10 +423,10 @@ class PayrollRepository implements GlobalInterface
     }
 
     /**
-     * Actual daily working hours per employee, worked out from their department (Settings > Heads >
-     * Departments): Work In to Work Out minus the break (HeadRepository::workingHours; an end at or
-     * before the start is a night shift ending the next day). There is no manual hours setting: an
-     * employee whose department has no times gets hours null (source 'missing'), so no hourly wage.
+     * Paid hours per day per employee: always 8 (the duty, AttendanceRepository::DUTY_MINUTES), so the
+     * hourly wage = gross / total days / 8. The department's Work In / Work Out (Settings > Heads >
+     * Departments) is shown with them: the time between them beyond 8 hours is the unpaid break.
+     * source 'missing' = the department has no times (the attendance then has no short time / overtime).
      *
      * @return array<int, array{hours: ?float, source: string, from: ?string, to: ?string, break: int}> by employee_id
      */
@@ -443,14 +437,13 @@ class PayrollRepository implements GlobalInterface
 
         foreach ($employees as $employee) {
             $department = $departments->get($employee->department_id);
-            $hours = $department
-                ? HeadRepository::workingHours($department->work_start_time, $department->work_end_time, $department->break_minutes ?? 0)
-                : null;
+            $span = $department ? HeadRepository::workingHours($department->work_start_time, $department->work_end_time) : null;
+            $duty = AttendanceRepository::DUTY_MINUTES / 60;
 
-            $result[$employee->employee_id] = $hours
-                ? ['hours' => $hours, 'source' => 'department', 'from' => substr($department->work_start_time, 0, 5),
-                    'to' => substr($department->work_end_time, 0, 5), 'break' => (int) ($department->break_minutes ?? 0)]
-                : ['hours' => null, 'source' => 'missing', 'from' => null, 'to' => null, 'break' => 0];
+            $result[$employee->employee_id] = $span
+                ? ['hours' => $duty, 'source' => 'department', 'from' => substr($department->work_start_time, 0, 5),
+                    'to' => substr($department->work_end_time, 0, 5), 'break' => (int) max(0, round(($span - $duty) * 60))]
+                : ['hours' => $duty, 'source' => 'missing', 'from' => null, 'to' => null, 'break' => 0];
         }
 
         return $result;
@@ -478,7 +471,8 @@ class PayrollRepository implements GlobalInterface
         return [
             'total_working_days' => (float) $data['total_working_days'],
             'overtime_multiplier' => (float) ($data['overtime_multiplier'] ?? $settings['overtime_multiplier']),
-            'late_multiplier' => (float) ($data['late_multiplier'] ?? $settings['late_multiplier']),
+            // Short time is deducted at the normal hourly wage: always 1 (user decision 2026-12-10)
+            'late_multiplier' => 1.0,
         ];
     }
 

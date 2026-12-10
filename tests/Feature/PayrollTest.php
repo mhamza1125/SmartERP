@@ -60,11 +60,11 @@ class PayrollTest extends TestCase
 
         $cashBefore = app(TransactionRepository::class)->cashBalance();
         $this->post(route('payroll.store'), $this->sheet([
-            'actual_working_days' => 24, 'overtime_hours' => 5, 'late_minutes' => 90,
+            'actual_working_days' => 24, 'overtime_hours' => 5, 'late_hours' => 1.5,
             'temp_advance' => 2000, 'fixed_advance' => 100000, 'fixed_advance_deduction' => 1500,
         ]))->assertSessionHasNoErrors()->assertRedirect(route('payroll.info', $this->month));
 
-        // gross 10,000 / 26 days / 8 h = 48.077 per hour; overtime 2x, late 1x
+        // gross 10,000 / 26 days / 8 h = 48.077 per hour; overtime 2x, short time 1x
         $item = $this->item();
         $this->assertEqualsWithDelta(9230.77, $item->salary_for_days, 0.001);
         $this->assertEqualsWithDelta(96.15, $item->overtime_rate, 0.001);

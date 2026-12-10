@@ -78,22 +78,23 @@ class AttendanceMachineTest extends TestCase
 
     public function test_period_summary_totals_the_daily_rows(): void
     {
-        $day = fn (string $detail, int $worked = 0, int $lateIn = 0, int $earlyOut = 0, int $overtime = 0) => [
-            'DETAIL' => $detail, 'WORKED_VALUE' => $worked, 'LATE_IN_VALUE' => $lateIn, 'EARLY_OUT_VALUE' => $earlyOut,
-            'LATE_VALUE' => $lateIn + $earlyOut, 'OVERTIME_VALUE' => $overtime,
+        $day = fn (string $detail, int $counted = 0, int $lateIn = 0, int $short = 0, int $overtime = 0, bool $off = false) => [
+            'DETAIL' => $detail, 'HOLIDAY' => $off ? '1' : '0', 'PUNCHED' => $counted > 0 || $detail === 'Hold',
+            'DUTY_VALUE' => $off || $detail !== 'Present' ? 0 : 480, 'COUNTED_VALUE' => $counted,
+            'LATE_IN_VALUE' => $lateIn, 'SHORT_VALUE' => $short, 'OVERTIME_VALUE' => $overtime,
         ];
         $s = app(AttendanceRepository::class)->periodSummary([
-            $day('Present', 570, 30, 0, 60),   // 08:30 shift start late 30m, 1h overtime
-            $day('Present', 480, 0, 30, 0),
-            $day('Single Attendance'),
+            $day('Present', 540, 0, 0, 60),     // 1 h overtime
+            $day('Present', 450, 30, 30, 0),    // 30 min late, not made up
+            $day('Hold'),
             $day('Absent'),
-            $day('Sunday'),
-            $day('Holiday'),
+            $day('Sunday', 120, 0, 0, 120, true), // Sunday worked: all overtime
+            $day('Holiday', 0, 0, 0, 0, true),
         ]);
 
-        $this->assertSame([6, 2, 4, 2, 1, 1], [$s['days'], $s['off_days'], $s['working_days'], $s['present'], $s['single'], $s['absent']]);
-        $this->assertSame(['17.50', '1.00', '0.50', '0.50', '1.00'], [$s['worked_hours'], $s['late_hours'], $s['late_in_hours'], $s['early_out_hours'], $s['overtime_hours']]);
-        $this->assertSame([2, 1], [$s['late_days'], $s['overtime_days']]);
+        $this->assertSame([6, 2, 4, 2, 1, 1, 1], [$s['days'], $s['off_days'], $s['working_days'], $s['present'], $s['hold'], $s['absent'], $s['off_days_worked']]);
+        $this->assertSame(['18.50', '0.50', '3.00', '16.00'], [$s['counted_hours'], $s['short_hours'], $s['overtime_hours'], $s['duty_hours']]);
+        $this->assertSame([30, 1, 2, 3], [$s['late_in'], $s['short_days'], $s['overtime_days'], $s['punched']]);
     }
 
     public function test_attendance_page_needs_one_employee(): void

@@ -44,7 +44,7 @@
                                         </tr>
                                         <tr>
                                             <td><strong>Payroll:</strong></td>
-                                            <td>Overtime {{ rtrim(rtrim(number_format($company->overtime_multiplier ?? 2, 2), '0'), '.') }}x, late deduction {{ rtrim(rtrim(number_format($company->late_multiplier ?? 1, 2), '0'), '.') }}x hourly wage. Hours per day = each department's Work In to Work Out minus its break</td>
+                                            <td>Overtime {{ rtrim(rtrim(number_format($company->overtime_multiplier ?? 2, 2), '0'), '.') }}x hourly wage. Duty is 8 hours a day; short time is deducted at the normal hourly wage</td>
                                         </tr>
                                         <tr>
                                             <td><strong>Phone:</strong></td>

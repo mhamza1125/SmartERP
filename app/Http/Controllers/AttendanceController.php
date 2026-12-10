@@ -81,49 +81,29 @@ class AttendanceController extends Controller
     }
 
     /**
-     * Totals per employee (keyed by employee, so two employees sharing a machine number stay separate).
+     * Totals per employee (keyed by employee, so two employees sharing a machine number stay separate),
+     * from the same calculation as the Attendance page and the payroll sheet
+     * (AttendanceRepository::periodSummary): short time and overtime in hours (2 decimals).
      */
     private function calculateSummary(array $rows): array
     {
-        $summary = [];
+        return collect($rows)->groupBy('EID')->map(function ($employeeRows) {
+            $first = $employeeRows->first();
+            $s = $this->attendanceRepository->periodSummary($employeeRows->all());
 
-        foreach ($rows as $row) {
-            $key = $row['EID'];
-            if (! isset($summary[$key])) {
-                $summary[$key] = [
-                    'NAME' => $row['NAME'],
-                    'ENO' => $row['ENO'],
-                    'EID' => $row['EID'],
-                    'SALARY' => $row['SALARY'],
-                    'TOTAL_LATE_MINUTES' => 0,
-                    'TOTAL_OVERTIME_MINUTES' => 0,
-                    'TOTAL_ABSENTS' => 0,
-                    'TOTAL_HOLIDAYS' => 0,
-                    'TOTAL_SINGLE_ATTENDANCE' => 0,
-                ];
-            }
-
-            if ($row['DETAIL'] === 'Absent') {
-                $summary[$key]['TOTAL_ABSENTS']++;
-            } elseif ($row['DETAIL'] === 'Single Attendance') {
-                $summary[$key]['TOTAL_SINGLE_ATTENDANCE']++;
-            } elseif ($row['DETAIL'] === 'Holiday') {
+            return [
+                'NAME' => $first['NAME'],
+                'ENO' => $first['ENO'],
+                'EID' => $first['EID'],
+                'SALARY' => $first['SALARY'],
+                'TOTAL_SHORT' => $s['short_hours'],
+                'TOTAL_OVERTIME' => $s['overtime_hours'],
+                'TOTAL_ABSENTS' => $s['absent'],
                 // Company holidays (Work Holidays), paid; Sundays are not counted
-                $summary[$key]['TOTAL_HOLIDAYS']++;
-            }
-
-            $summary[$key]['TOTAL_LATE_MINUTES'] += (int) ($row['LATE_VALUE'] ?? 0);
-            $summary[$key]['TOTAL_OVERTIME_MINUTES'] += (int) ($row['OVERTIME_VALUE'] ?? 0);
-        }
-
-        // Late time and overtime in hours (2 decimals), as entered on the payroll sheet
-        foreach ($summary as &$employeeSummary) {
-            $employeeSummary['TOTAL_LATE'] = $this->attendanceRepository->hours($employeeSummary['TOTAL_LATE_MINUTES']);
-            $employeeSummary['TOTAL_OVERTIME'] = $this->attendanceRepository->hours($employeeSummary['TOTAL_OVERTIME_MINUTES']);
-            unset($employeeSummary['TOTAL_LATE_MINUTES'], $employeeSummary['TOTAL_OVERTIME_MINUTES']);
-        }
-
-        return $summary;
+                'TOTAL_HOLIDAYS' => $employeeRows->where('DETAIL', 'Holiday')->count(),
+                'TOTAL_HOLD' => $s['hold'],
+            ];
+        })->all();
     }
 
     /**

@@ -3,7 +3,7 @@
 @php
     $monthLabel = \Carbon\Carbon::createFromFormat('Y-m', $payroll->month)->format('F Y');
     $num = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
-    // Late time and overtime are both shown in hours (2 decimals)
+    // Short time (stored as late_hours) and overtime are both shown in hours (2 decimals)
 @endphp
 
 @section('title', 'Payroll_' . $payroll->month)
@@ -49,8 +49,8 @@
             <th>Overtime Hours</th>
             <th>Overtime Rate / Hr</th>
             <th>Overtime Amount</th>
-            <th>Late Hours</th>
-            <th>Late Deduction</th>
+            <th>Short Hours</th>
+            <th>Short Time Deduction</th>
             <th>Temporary Advance</th>
             <th>Fixed Advance</th>
             <th>Fixed Advance Deduction</th>
