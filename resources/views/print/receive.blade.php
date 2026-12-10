@@ -109,8 +109,17 @@
 </div>
 @endif
 
-<div class="sign-row sign-row--single">
+<div class="sign-row receive-signs">
     <span class="sign-row__field">Received By:<span class="sign-row__line"></span></span>
+    <span class="sign-row__field">Verified By:<span class="sign-row__line"></span></span>
+    <span class="sign-row__field">Approved By:<span class="sign-row__line"></span></span>
 </div>
 
 @endsection
+
+@push('styles')
+<style>
+    /* Three signatures on one row, as on the purchase print */
+    .receive-signs .sign-row__line { width: 38mm; }
+</style>
+@endpush
