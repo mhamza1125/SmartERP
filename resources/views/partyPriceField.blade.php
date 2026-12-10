@@ -39,6 +39,26 @@
     var $field = $('#{{ $fieldId }}');
     var $hint = $('#{{ $fieldId }}-hint');
     var request = null;
+    var autoFilled = null; // last price this field put into the Price box
+
+    // Fills the Price box with the party price when it is empty / 0 or still holds the price this
+    // field filled in before (another item chosen); a price typed by the user is never replaced.
+    function autoFill(price) {
+      var $price = $(cfg.price);
+      var current = parseFloat($price.val()) || 0;
+      if (current === 0 || (autoFilled !== null && current === autoFilled)) {
+        $price.val(price).trigger('change').trigger('keyup');
+        autoFilled = parseFloat(price);
+      }
+    }
+
+    function clearAutoFilled() {
+      var $price = $(cfg.price);
+      if (autoFilled !== null && (parseFloat($price.val()) || 0) === autoFilled) {
+        $price.val('').trigger('change').trigger('keyup');
+      }
+      autoFilled = null;
+    }
 
     function show(value, hint, usable) {
       $field.val(value);
@@ -72,10 +92,13 @@
           var d = response.data || {};
           if (d.found) {
             show(d.price, 'Since ' + d.date, d.price);
+            autoFill(d.price);
           } else if (d.other_stages && d.other_stages.length) {
             show('', 'No price at this stage. ' + d.other_stages.map(function (o) { return (o.stage || '-') + ': ' + o.price; }).join(', '));
+            clearAutoFilled();
           } else {
             show('', 'No price yet');
+            clearAutoFilled();
           }
         })
         .fail(function (xhr) {

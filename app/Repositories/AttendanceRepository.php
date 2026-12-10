@@ -391,6 +391,8 @@ class AttendanceRepository implements GlobalInterface
                     'EARLY_OUT_VALUE' => 0,
                     'OVERTIME' => 'N/A',
                     'OVERTIME_VALUE' => 0,
+                    'WORKED' => 'N/A',
+                    'WORKED_VALUE' => 0,
                 ];
 
                 if ($isSunday) {
@@ -430,6 +432,10 @@ class AttendanceRepository implements GlobalInterface
                 $lateInMinutes = 0;
                 $earlyOutMinutes = 0;
                 $overtimeMinutes = 0;
+                // Time between check-in and check-out (break not taken off)
+                $workedMinutes = $checkin && $checkout
+                    ? max(0, intdiv(Carbon::parse($checkout)->getTimestamp() - Carbon::parse($checkin)->getTimestamp(), 60))
+                    : 0;
                 if ($checkin && $checkout) {
                     $department = $departmentHours->get($employee->department_id);
                     $startTime = $department->work_start_time ?? null;
@@ -461,6 +467,8 @@ class AttendanceRepository implements GlobalInterface
                     'EARLY_OUT_VALUE' => $earlyOutMinutes,
                     'OVERTIME' => $this->hours($overtimeMinutes),
                     'OVERTIME_VALUE' => $overtimeMinutes,
+                    'WORKED' => $checkin && $checkout ? $this->hours($workedMinutes) : 'N/A',
+                    'WORKED_VALUE' => $workedMinutes,
                     'DETAIL' => $checkin && $checkout ? 'Present' : 'Single Attendance',
                     'HOLIDAY' => '0',
                 ]);
@@ -498,6 +506,40 @@ class AttendanceRepository implements GlobalInterface
     }
 
     /** Minutes shown as hours with 2 decimals (75 -> "1.25"), the unit used on the payroll sheet. */
+    /**
+     * Totals of one employee's daily rows (processAttendanceData) for the Attendance page:
+     * day counts by status and worked / late / overtime time, in minutes and as hours (2 decimals).
+     * Off days = Sundays + company holidays.
+     */
+    public function periodSummary(array $rows): array
+    {
+        $s = ['days' => 0, 'off_days' => 0, 'present' => 0, 'single' => 0, 'absent' => 0,
+            'late_days' => 0, 'overtime_days' => 0,
+            'worked' => 0, 'late' => 0, 'late_in' => 0, 'early_out' => 0, 'overtime' => 0];
+        foreach ($rows as $row) {
+            $s['days']++;
+            match ($row['DETAIL']) {
+                'Sunday', 'Holiday' => $s['off_days']++,
+                'Present' => $s['present']++,
+                'Single Attendance' => $s['single']++,
+                default => $s['absent']++,
+            };
+            $s['worked'] += (int) ($row['WORKED_VALUE'] ?? 0);
+            $s['late'] += (int) ($row['LATE_VALUE'] ?? 0);
+            $s['late_in'] += (int) ($row['LATE_IN_VALUE'] ?? 0);
+            $s['early_out'] += (int) ($row['EARLY_OUT_VALUE'] ?? 0);
+            $s['overtime'] += (int) ($row['OVERTIME_VALUE'] ?? 0);
+            $s['late_days'] += ($row['LATE_VALUE'] ?? 0) > 0 ? 1 : 0;
+            $s['overtime_days'] += ($row['OVERTIME_VALUE'] ?? 0) > 0 ? 1 : 0;
+        }
+        $s['working_days'] = $s['days'] - $s['off_days'];
+        foreach (['worked', 'late', 'late_in', 'early_out', 'overtime'] as $key) {
+            $s[$key.'_hours'] = $this->hours($s[$key]);
+        }
+
+        return $s;
+    }
+
     public function hours($minutes): string
     {
         return number_format((int) $minutes / 60, 2);

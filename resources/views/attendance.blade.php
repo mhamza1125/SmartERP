@@ -16,9 +16,9 @@
                   <div class="row">
                     <div class="form-group col-md-5">                    
                       <label>Employee</label>
-                      @php $selectedEmployee = 'All Employees'; @endphp
+                      @php $selectedEmployee = ''; @endphp
                       <select class="form-control select2" name="employee_id" required>
-                        <option value="0" selected>All</option>
+                        <option value="" disabled {{ $eid ? '' : 'selected' }}>Select Employee</option>
                         @if($employee->count())
                           @foreach($employee as $item)
                             @php if($item->employee_id == $eid){
@@ -28,9 +28,9 @@
                           @endforeach
                         @endif
                       </select>
-                      <div class="valid-feedback">Good job!</div>
+                      <div class="invalid-feedback">Select an employee</div>
                     </div>
-                    <div class="form-group col-md-3">                    
+                    <div class="form-group col-md-3">
                       <label>Date From</label>
                       <input type="text" class="form-control datepicker" name="dfrom" value="{{$dfrom}}" required>
                       <div class="valid-feedback">Good job!</div>
@@ -47,12 +47,33 @@
                 </form>
               </div>
             </div>
+            @if($summary)
+              {{-- Totals of the selected period (Worked = check-in to check-out, break not taken off) --}}
+              <div class="row mb-3">
+                @foreach([
+                  ['Working Days', $summary['working_days'], $summary['off_days'].' Sundays / holidays off'],
+                  ['Present', $summary['present'], $summary['single'] ? $summary['single'].' single punch' : 'both punches'],
+                  ['Absent', $summary['absent'], 'no punch'],
+                  ['Worked (Hours)', $summary['worked_hours'], 'check-in to check-out'],
+                  ['Late (Hours)', $summary['late_hours'], 'In '.$summary['late_in_hours'].' + Early out '.$summary['early_out_hours'].' · '.$summary['late_days'].' days'],
+                  ['Overtime (Hours)', $summary['overtime_hours'], $summary['overtime_days'].' days'],
+                ] as [$label, $value, $note])
+                  <div class="col-6 col-md-2">
+                    <div class="border rounded p-2 h-100">
+                      <div class="text-muted small">{{ $label }}</div>
+                      <div class="h5 mb-0">{{ $value }}</div>
+                      <div class="text-muted small">{{ $note }}</div>
+                    </div>
+                  </div>
+                @endforeach
+              </div>
+            @endif
             <div class="row">
               <div class="col-md-12">
                 <div class="table-responsive">
                   <table class="table table-striped table-hover" id="tableExport" style="width:100%;">
                     <thead>
-                      @if(!empty($dfrom) && !empty($dto))
+                      @if(!empty($dfrom) && !empty($dto) && $selectedEmployee !== '')
                         <tr>
                           <th colspan="2"><b>{{ $selectedEmployee }}</b></th>
                           <th colspan="3"><b>Date From:</b> {{ formatDate($dfrom) }}</th>
@@ -61,10 +82,10 @@
                       @endif
                       <tr>
                         <th>Sr.</th>
-                        @if($selectedEmployee == 'All Employees') <th>Name</th> @endif
                         <th>Date</th>
                         <th>Check In</th>
                         <th>Check Out</th>
+                        <th class="text-right">Worked (Hours)</th>
                         <th class="text-right">Late (Hours)</th>
                         <th class="text-right">Overtime (Hours)</th>
                         <th>Status</th>
@@ -72,20 +93,13 @@
                     </thead>
                     <tbody>
                       @if(isset($rows) && count($rows) > 0)
-                        @php $holiday = ''; $date = ''; $index = 1; @endphp
                         @foreach($rows as $row)
-                          @if($holiday != $row['HOLIDAY'] || $date != $row['DATE'] || $row['HOLIDAY'] !== '1')
-                            @php $holiday = $row['HOLIDAY']; $date = $row['DATE']; @endphp
                             <tr>
-                              <td>{{ $index++ }}</td>
-                              {{-- <td>{{ $row['USERID'] }}</td> --}}
-                              @if($selectedEmployee == 'All Employees')
-                                @if($holiday == '1') <td>{{ $row['DETAIL'] === 'Holiday' ? 'Company holiday' : 'Holiday' }}</td>
-                                @else <td>{{ $row['ENO'] }} - {{ $row['NAME'] }}</td>@endif
-                              @endif
+                              <td>{{ $loop->iteration }}</td>
                               <td data-order="{{ $row['DATE'] }}">{{ formatDate($row['DATE']) }}</td>
                               <td>{{ $row['CHECKIN'] !== 'N/A' ? date('h:i A', strtotime($row['CHECKIN'])) : $row['CHECKIN'] }}</td>
                               <td>{{ $row['CHECKOUT'] !== 'N/A' ? date('h:i A', strtotime($row['CHECKOUT'])) : $row['CHECKOUT'] }}</td>
+                              <td class="text-right">{{ $row['WORKED'] ?? 'N/A' }}</td>
                               <td class="text-right" data-export="{{ $row['LATE_MINUTES'] }}">
                                 {{ $row['LATE_MINUTES'] }}
                                 @if(($row['EARLY_OUT_VALUE'] ?? 0) > 0)
@@ -100,25 +114,37 @@
                                 </span>
                               </td>
                             </tr>
-                          @endif
                         @endforeach
                       @else
                         <tr>
-                          <td colspan="{{ $selectedEmployee == 'All Employees' ? 8 : 7 }}">{{ empty($dfrom) ? 'Choose a date range and press Filter.' : 'No attendance records found for this selection.' }}</td>
+                          <td colspan="8">{{ empty($dfrom) || ! $eid ? 'Choose an employee and a date range, then press Filter.' : 'No attendance records found for this selection.' }}</td>
                         </tr>
                       @endif
                     </tbody>
                     <tfoot>
-                      <tr>
-                        <th>Sr.</th>
-                        @if($selectedEmployee == 'All Employees') <th>Name</th> @endif
-                        <th>Date</th>
-                        <th>Check In</th>
-                        <th>Check Out</th>
-                        <th class="text-right">Late (Hours)</th>
-                        <th class="text-right">Overtime (Hours)</th>
-                        <th>Status</th>
-                      </tr>
+                      @if($summary)
+                        <tr>
+                          <th></th>
+                          <th>Total</th>
+                          <th>{{ $summary['present'] }} present · {{ $summary['single'] }} single</th>
+                          <th>{{ $summary['absent'] }} absent</th>
+                          <th class="text-right">{{ $summary['worked_hours'] }}</th>
+                          <th class="text-right">{{ $summary['late_hours'] }}</th>
+                          <th class="text-right">{{ $summary['overtime_hours'] }}</th>
+                          <th>{{ $summary['off_days'] }} off days</th>
+                        </tr>
+                      @else
+                        <tr>
+                          <th>Sr.</th>
+                          <th>Date</th>
+                          <th>Check In</th>
+                          <th>Check Out</th>
+                          <th class="text-right">Worked (Hours)</th>
+                          <th class="text-right">Late (Hours)</th>
+                          <th class="text-right">Overtime (Hours)</th>
+                          <th>Status</th>
+                        </tr>
+                      @endif
                     </tfoot>
                   </table>
                 </div>

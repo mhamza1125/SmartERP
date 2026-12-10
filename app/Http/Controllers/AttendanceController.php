@@ -35,8 +35,10 @@ class AttendanceController extends Controller
         $dfrom = $filters['dfrom'] ?? null;
         $eid = (int) ($filters['employee_id'] ?? 0);
 
+        // One employee at a time (the "All" list was removed at user request 2026-12-10: repeated
+        // rows of every employee were not useful); the salary summary page still covers all.
         $result = ['rows' => null, 'warnings' => [], 'error' => null];
-        if (! empty($dfrom) && ! empty($dto)) {
+        if (! empty($dfrom) && ! empty($dto) && $eid > 0) {
             $result = $this->attendance($eid, $dfrom, $dto);
         }
 
@@ -44,6 +46,7 @@ class AttendanceController extends Controller
             'eid' => $eid,
             'dto' => $dto,
             'rows' => $result['rows'],
+            'summary' => $result['rows'] ? $this->attendanceRepository->periodSummary($result['rows']) : null,
             'warnings' => $result['warnings'],
             'machineError' => $result['error'],
             'machineDb' => $this->attendanceRepository->machineDbStatus(),

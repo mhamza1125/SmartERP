@@ -764,6 +764,11 @@ $(document).ready(function () {
 // Start - Order Script
 $(document).ready(function () {
     if (typeof isOrderPage !== 'undefined') {
+        // Was called below without being defined here: the error stopped the stage callback, so the
+        // customer price was not looked up for the loaded stage (price missing on first use)
+        function initializeSelect2() {
+            $('.select2').select2();
+        }
         var tableRowCount = 1;
         updateSrNumbers();
         updateGrandTotal();
@@ -913,6 +918,10 @@ $(document).ready(function () {
 // Start - Product Purchase Script
 $(document).ready(function () {
     if (typeof isProductPurchasePage !== 'undefined') {
+        // Was called below without being defined here (same error as on the order page)
+        function initializeSelect2() {
+            $('.select2').select2();
+        }
         var tableRowCount = 1;
         updateSrNumbers();
         updateGrandTotal();

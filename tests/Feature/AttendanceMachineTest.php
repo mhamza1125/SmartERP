@@ -64,24 +64,56 @@ class AttendanceMachineTest extends TestCase
         DB::table('employees')->whereIn('employee_id', [$ids[0], $ids[1]])->update(['attendance_id' => '24']);
         DB::table('employees')->where('employee_id', $ids[2])->update(['attendance_id' => null]);
 
+        // Every employee at once (the Attendance page shows one employee; payroll reads all)
+        $this->actingAs($this->admin());
+        $employees = app(\App\Repositories\EmployeeRepository::class)->salary()->sortBy('employee_no')->values();
+        $result = app(AttendanceRepository::class)->dailyAttendance($employees, '2024-03-05', '2024-03-05');
+        $rows = collect($result['rows']);
+        $this->assertSame(2, $rows->whereIn('EID', [$ids[0], $ids[1]])->count(), 'both employees sharing ID 24 are listed');
+        $this->assertSame(0, $rows->where('EID', $ids[2])->count());
+        $warnings = implode(' ', $result['warnings']);
+        $this->assertStringContainsString('Attendance No 24 is entered on more than one employee', $warnings);
+        $this->assertStringContainsString('No Attendance No', $warnings);
+    }
+
+    public function test_period_summary_totals_the_daily_rows(): void
+    {
+        $day = fn (string $detail, int $worked = 0, int $lateIn = 0, int $earlyOut = 0, int $overtime = 0) => [
+            'DETAIL' => $detail, 'WORKED_VALUE' => $worked, 'LATE_IN_VALUE' => $lateIn, 'EARLY_OUT_VALUE' => $earlyOut,
+            'LATE_VALUE' => $lateIn + $earlyOut, 'OVERTIME_VALUE' => $overtime,
+        ];
+        $s = app(AttendanceRepository::class)->periodSummary([
+            $day('Present', 570, 30, 0, 60),   // 08:30 shift start late 30m, 1h overtime
+            $day('Present', 480, 0, 30, 0),
+            $day('Single Attendance'),
+            $day('Absent'),
+            $day('Sunday'),
+            $day('Holiday'),
+        ]);
+
+        $this->assertSame([6, 2, 4, 2, 1, 1], [$s['days'], $s['off_days'], $s['working_days'], $s['present'], $s['single'], $s['absent']]);
+        $this->assertSame(['17.50', '1.00', '0.50', '0.50', '1.00'], [$s['worked_hours'], $s['late_hours'], $s['late_in_hours'], $s['early_out_hours'], $s['overtime_hours']]);
+        $this->assertSame([2, 1], [$s['late_days'], $s['overtime_days']]);
+    }
+
+    public function test_attendance_page_needs_one_employee(): void
+    {
         $response = $this->actingAs($this->admin())->post(route('attendance.filter'), [
             'employee_id' => 0, 'dfrom' => '2024-03-05', 'dto' => '2024-03-05',
         ]);
         $response->assertOk();
-        $rows = collect($response->viewData('rows'));
-        $this->assertSame(2, $rows->whereIn('EID', [$ids[0], $ids[1]])->count(), 'both employees sharing ID 24 are listed');
-        $this->assertSame(0, $rows->where('EID', $ids[2])->count());
-        $warnings = implode(' ', $response->viewData('warnings'));
-        $this->assertStringContainsString('Attendance No 24 is entered on more than one employee', $warnings);
-        $this->assertStringContainsString('No Attendance No', $warnings);
+        $this->assertNull($response->viewData('rows'));
+        $response->assertDontSee('<option value="0"', false);
+        $response->assertSee('Choose an employee and a date range');
     }
 
     public function test_missing_file_is_reported_gracefully(): void
     {
         Company::query()->update(['attendance_db_path' => 'public/resources/does-not-exist.mdb']);
+        $employeeId = DB::table('employees')->where('employee_type_id', 39)->value('employee_id');
 
         $response = $this->actingAs($this->admin())->post(route('attendance.filter'), [
-            'employee_id' => 0, 'dfrom' => '2024-03-05', 'dto' => '2024-03-05',
+            'employee_id' => $employeeId, 'dfrom' => '2024-03-05', 'dto' => '2024-03-05',
         ]);
         $response->assertOk();
         $this->assertStringContainsString('was not found', (string) $response->viewData('machineError'));
