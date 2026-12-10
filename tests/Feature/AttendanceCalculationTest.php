@@ -218,6 +218,6 @@ class AttendanceCalculationTest extends TestCase
         $item = $payroll->calculate(50000, ['total_working_days' => 30, 'actual_working_days' => 29, 'hours_per_day' => 8,
             'overtime_hours' => 8.58, 'late_hours' => 1.95], ['total_working_days' => 30, 'overtime_multiplier' => 2, 'late_multiplier' => 1]);
         $this->assertSame([48333.33, 3575.0, 406.25], [$item['salary_for_days'], $item['overtime_amount'], $item['late_deduction']]);
-        $this->assertSame(51502.08, $item['net_salary']);
+        $this->assertSame(51500.0, $item['net_salary']); // 51,502.08 rounded to the nearest 10
     }
 }

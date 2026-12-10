@@ -194,7 +194,7 @@
                       <th colspan="2" class="group" title="Hours under the 8-hour duty (late arrival / early leave not made up the same day)">Short Time</th>
                       <th rowspan="2" class="num">Temp. Advance</th>
                       <th colspan="3" class="group">Fixed Advance (Loan)</th>
-                      <th rowspan="2" class="num">Total Salary</th>
+                      <th rowspan="2" class="num" title="Rounded to the nearest 10">Total Salary</th>
                     </tr>
                     <tr>
                       <th class="num">Total</th>
@@ -330,6 +330,8 @@
     // Same formulas as PayrollRepository::calculate() (the server recalculates on save)
     var money = function (value) { return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     var round2 = function (value) { return Math.round(value * 100) / 100; };
+    // Total salary to the nearest 10 (server: PayrollRepository::roundSalary); the parts keep 2 decimals
+    var round10 = function (value) { var r = (value < 0 ? -1 : 1) * Math.round(Math.abs(value) / 10) * 10; return r === 0 ? 0 : r; };
     var period = function (id) { return parseFloat(document.getElementById(id).value) || 0; };
     // Paid rows on Pay Remaining have no checkbox: never selected
     var isSelected = function (row) { var cb = row.querySelector('.employee-checkbox'); return !!(cb && cb.checked); };
@@ -367,7 +369,8 @@
         var lateAmount = round2(round2(input('late')) * hourly * lateMultiplier);
         var loan = input('loan');
         var instalment = Math.min(input('instalment'), loan);
-        var net = round2(salaryDays + otAmount - lateAmount - input('temp') - instalment);
+        var exact = round2(salaryDays + otAmount - lateAmount - input('temp') - instalment);
+        var net = round10(exact);
 
         row.querySelector('.js-holidays').textContent = round2(holidays);
         var absent = row.querySelector('.js-absent');
@@ -406,7 +409,8 @@
         }
         var netCell = row.querySelector('.js-net');
         netCell.textContent = money(net);
-        netCell.classList.toggle('text-danger', net < 0);
+        netCell.title = exact !== net ? 'Rounded to the nearest 10 from ' + money(exact) + ' (round off ' + (net - exact > 0 ? '+' : '') + money(round2(net - exact)) + ')' : '';
+        netCell.classList.toggle('text-danger', exact < 0);
 
         if (isSelected(row)) {
           sums.days += salaryDays; sums.ot += otAmount; sums.late += lateAmount;

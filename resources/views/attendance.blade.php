@@ -47,6 +47,55 @@
                 </form>
               </div>
             </div>
+            @php
+              // Report context for the print / export buttons (custom.js exportContext): who, which period, totals
+              $dutyText = null;
+              if ($duty) {
+                  $dutyText = $duty['source'] === 'missing'
+                      ? 'No Work In / Out set for the department'
+                      : $duty['from'] . ' - ' . $duty['to'] . ' (8 h duty' . ($duty['break'] ? ', break ' . App\Repositories\HeadRepository::breakLabel($duty['break']) : '') . ')';
+              }
+              $exportMeta = [];
+              $exportNotes = [];
+              if ($selected) {
+                  $exportMeta = [
+                      ['Employee', $selected->employee_no . ' - ' . $selected->name],
+                      ['Designation', $selected->designation ?: '-'],
+                      ['Department', $selected->dname ?: '-'],
+                      ['Machine ID', trim((string) $selected->attendance_id) !== '' ? $selected->attendance_id : 'Not set'],
+                      ['Duty Time', $dutyText],
+                      ['Period', $dfrom && $dto ? formatDate($dfrom) . ' to ' . formatDate($dto) : null],
+                  ];
+                  if ($summary) {
+                      $exportMeta = array_merge($exportMeta, [
+                          ['Days in Period', $summary['days']],
+                          ['Working Days', $summary['working_days'] . ' (' . $summary['off_days'] . ' Sundays / holidays off' . ($summary['off_days_worked'] ? ', ' . $summary['off_days_worked'] . ' worked' : '') . ')'],
+                          ['Present', $summary['present'] . ($summary['hold'] ? ' + ' . $summary['hold'] . ' on hold (one punch)' : '')],
+                          ['Absent', $summary['absent']],
+                          ['Counted Hours', $summary['counted_hours'] . ' of ' . $summary['duty_hours'] . ' duty'],
+                          ['Short Hours', $summary['short_hours'] . ' (' . $summary['short_days'] . ' days)'],
+                          ['Overtime Hours', $summary['overtime_hours'] . ' (' . $summary['overtime_days'] . ' days)'],
+                          ['Late-in', $summary['late_in'] . ' min (' . $summary['late_days'] . ' days)'],
+                      ]);
+                      $exportNotes = [
+                          'Duty is 8 hours a day; the rest of the department\'s Work In to Work Out is the break. Counted = check-out minus the later of check-in or duty start, minus the break. Short = hours under 8; overtime = hours over 8, netted within the same day. Sundays and holidays worked are all overtime.',
+                          'Status: Present = both punches; Hold = one punch only (paid as worked, no short time / overtime until corrected); Absent = no punch on a working day; Sunday / Holiday = paid day off.',
+                      ];
+                  }
+              }
+              $exportFile = $selected ? 'Attendance_' . $selected->employee_no . '_' . $dfrom . '_' . $dto : 'Attendance';
+            @endphp
+            @if($selected && $dfrom && $dto)
+              <div class="alert alert-light border py-2 mb-3">
+                <strong>{{ $selected->employee_no }} - {{ $selected->name }}</strong>
+                <span class="text-muted">
+                  {{ $selected->designation ? ' · ' . $selected->designation : '' }}{{ $selected->dname ? ' · ' . $selected->dname : '' }}
+                  · Machine ID {{ trim((string) $selected->attendance_id) !== '' ? $selected->attendance_id : 'not set' }}
+                  @if($dutyText) · Duty {{ $dutyText }} @endif
+                  · {{ formatDate($dfrom) }} to {{ formatDate($dto) }}
+                </span>
+              </div>
+            @endif
             @if($summary)
               {{-- Totals of the selected period: the same figures the payroll sheet takes (AttendanceRepository::periodSummary) --}}
               <div class="row mb-3">
@@ -77,15 +126,13 @@
             <div class="row">
               <div class="col-md-12">
                 <div class="table-responsive">
-                  <table class="table table-striped table-hover" id="tableExport" style="width:100%;">
+                  <table class="table table-striped table-hover" id="tableExport" style="width:100%;"
+                         data-export-title="{{ $selected ? 'Attendance Report - ' . $selected->name : 'Attendance Report' }}"
+                         data-export-meta="{{ json_encode($exportMeta) }}"
+                         data-export-notes="{{ json_encode($exportNotes) }}"
+                         data-export-filename="{{ $exportFile }}"
+                         @if($summary) data-export-footer="1" @endif>
                     <thead>
-                      @if(!empty($dfrom) && !empty($dto) && $selectedEmployee !== '')
-                        <tr>
-                          <th colspan="2"><b>{{ $selectedEmployee }}</b></th>
-                          <th colspan="4"><b>Date From:</b> {{ formatDate($dfrom) }}</th>
-                          <th colspan="4"><b>Date To:</b> {{ formatDate($dto) }}</th>
-                        </tr>
-                      @endif
                       <tr>
                         <th>Sr.</th>
                         <th>Date</th>

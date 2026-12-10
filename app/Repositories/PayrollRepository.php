@@ -30,7 +30,9 @@ use Illuminate\Validation\ValidationException;
  * so changing one row's total days changes that employee's daily and hourly rate
  * (absent = own total - worked - paid leaves - paid holidays). Paid leaves are recorded and paid, never deducted.
  *   remaining fixed advance = fixed advance - fixed advance deduction
- *   total salary           = salary for days + overtime - late deduction - temporary advance - fixed advance deduction
+ *   total salary           = salary for days + overtime - late deduction - temporary advance - fixed advance deduction,
+ *                            rounded to the nearest 10 (user request 2026-12-10; roundSalary). Only the total is
+ *                            rounded: the parts keep their 2 decimals, the difference shows as "Round off"
  *
  * Saving posts to the employee ledger: the salary payment (total salary, from the payroll's
  * bank / cash) and the temporary advance and fixed advance deduction as Receive Loan entries.
@@ -196,7 +198,8 @@ class PayrollRepository implements GlobalInterface
             $ownDays = ($input['total_working_days'] ?? '') === '' ? (float) $period['total_working_days'] : (float) $input['total_working_days'];
             $input['paid_holidays'] = min($holidayDays, max(0, $ownDays));
             $item = $this->calculate((float) $employee->salary, $input, $period);
-            if ($item['net_salary'] < 0) {
+            // Refused on the amount before rounding (a few rupees over would otherwise round to 0)
+            if ($item['net_salary'] - self::roundOff($item) < 0) {
                 $errors["employees.{$employeeId}.fixed_advance_deduction"] = "{$employee->name}: deductions ("
                     .number_format($item['temp_advance'] + $item['fixed_advance_deduction'] + $item['late_deduction'], 2)
                     .') are more than the salary earned ('.number_format($item['salary_for_days'] + $item['overtime_amount'], 2).').';
@@ -340,8 +343,26 @@ class PayrollRepository implements GlobalInterface
             'fixed_advance' => $round($fixedAdvance),
             'fixed_advance_deduction' => $round($fixedDeduction),
             'remaining_fixed_advance' => $round($fixedAdvance - $fixedDeduction),
-            'net_salary' => $round($salaryForDays + $overtimeAmount - $lateDeduction - $tempAdvance - $fixedDeduction),
+            'net_salary' => self::roundSalary($round($salaryForDays + $overtimeAmount - $lateDeduction - $tempAdvance - $fixedDeduction)),
         ];
+    }
+
+    /** Total salary rounded to the nearest 10 (1,234 -> 1,230; 1,235 -> 1,240), never "-0". */
+    public static function roundSalary(float $amount): float
+    {
+        $rounded = round($amount / 10) * 10;
+
+        return $rounded == 0 ? 0.0 : (float) $rounded;
+    }
+
+    /** What a line's total salary was rounded by (net - parts); 0 for lines saved before rounding. */
+    public static function roundOff($item): float
+    {
+        $item = (object) $item;
+        $parts = (float) $item->salary_for_days + (float) $item->overtime_amount - (float) $item->late_deduction
+            - (float) $item->temp_advance - (float) $item->fixed_advance_deduction;
+
+        return round((float) $item->net_salary - $parts, 2);
     }
 
     /**
@@ -469,12 +490,74 @@ class PayrollRepository implements GlobalInterface
     {
         $start = Carbon::createFromFormat('Y-m', $month)->startOfMonth();
 
+        return $this->temporaryAdvanceBetween($employeeId, $start->toDateString(), $start->copy()->endOfMonth()->toDateString());
+    }
+
+    /** Temporary advances (Give Loan, temporary) paid to an employee between two dates. */
+    public function temporaryAdvanceBetween(int $employeeId, string $from, string $to): float
+    {
         return (float) Transaction::where('payee_id', $employeeId)
             ->where('transaction_to', 'employee')
             ->where('transaction_type', 'advance')
             ->where('advance_type', Transaction::ADVANCE_TEMPORARY)
-            ->whereBetween('transaction_date', [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()])
+            ->whereBetween('transaction_date', [$from, $to])
             ->sum('credit');
+    }
+
+    /**
+     * Salary of each employee for a date range inside one month, for the Attendance Summary: the
+     * payroll sheet's own defaults put through calculate(), so the summary never has rules of its own.
+     *   total days    the month's payroll header if saved, else the month's working days (no Sundays)
+     *   worked days   AttendanceRepository::rangeTotals (working days in the range - machine absents)
+     *   holidays      company holidays in the range (paid)
+     *   overtime / short hours from the machine; temporary advances given in the range;
+     *   loan instalment = the last payroll's, at most the open loan (as the sheet pre-fills)
+     * An employee already in the month's saved payroll gets the saved line (source 'payroll').
+     * Returns [] when the range crosses months (a salary is worked out per month).
+     *
+     * @param  array  $totals  rangeTotals()['totals'], keyed by employee_id
+     * @return array<int, array{source: string, line: array}>
+     */
+    public function estimate(string $from, string $to, array $totals): array
+    {
+        $month = substr($from, 0, 7);
+        if ($month !== substr($to, 0, 7) || ! $totals) {
+            return [];
+        }
+
+        $payroll = $this->get($month);
+        $period = $payroll ? $this->period($payroll->toArray())
+            : array_merge(['total_working_days' => $this->defaultWorkingDays($month)], $this->settings());
+        $saved = $payroll ? PayrollItem::where('payroll_id', $payroll->payroll_id)->get()->keyBy('employee_id') : collect();
+        $previous = $this->previousItems($month);
+        $employees = Employee::whereIn('employee_id', array_keys($totals))->get(['employee_id', 'department_id', 'salary']);
+        $hours = $this->hoursPerDay($employees);
+
+        $result = [];
+        foreach ($employees as $employee) {
+            $id = $employee->employee_id;
+            if ($line = $saved->get($id)) {
+                $result[$id] = ['source' => 'payroll', 'line' => $line->toArray()];
+
+                continue;
+            }
+            $t = $totals[$id];
+            $openLoan = $this->openFixedLoan($id);
+            $result[$id] = ['source' => 'estimate', 'line' => $this->calculate((float) $employee->salary, [
+                'total_working_days' => $period['total_working_days'],
+                'actual_working_days' => $t['worked_days'],
+                'paid_leaves' => 0,
+                'paid_holidays' => min($t['holidays'], (float) $period['total_working_days']),
+                'hours_per_day' => $hours[$id]['hours'],
+                'overtime_hours' => $t['overtime_hours'],
+                'late_hours' => $t['short_hours'],
+                'temp_advance' => $this->temporaryAdvanceBetween($id, $from, $to),
+                'fixed_advance' => $openLoan,
+                'fixed_advance_deduction' => min((float) ($previous[$id]->fixed_advance_deduction ?? 0), $openLoan),
+            ], $period)];
+        }
+
+        return $result;
     }
 
     /**

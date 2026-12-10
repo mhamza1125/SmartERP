@@ -6,7 +6,7 @@ use App\Http\Requests\AttendanceFilterRequest;
 use App\Models\Attendance;
 use App\Repositories\AttendanceRepository;
 use App\Repositories\EmployeeRepository;
-use App\Repositories\TransactionRepository;
+use App\Repositories\PayrollRepository;
 
 class AttendanceController extends Controller
 {
@@ -14,17 +14,17 @@ class AttendanceController extends Controller
 
     protected $attendanceRepository;
 
-    protected $transactionRepository;
+    protected $payrollRepository;
 
     public function __construct(
         EmployeeRepository $employeeRepository,
         AttendanceRepository $attendanceRepository,
-        TransactionRepository $transactionRepository,
+        PayrollRepository $payrollRepository,
     ) {
         $this->middleware(['auth', 'all']);
         $this->employeeRepository = $employeeRepository;
         $this->attendanceRepository = $attendanceRepository;
-        $this->transactionRepository = $transactionRepository;
+        $this->payrollRepository = $payrollRepository;
     }
 
     public function index(AttendanceFilterRequest $request)
@@ -42,7 +42,13 @@ class AttendanceController extends Controller
             $result = $this->attendance($eid, $dfrom, $dto);
         }
 
+        $employees = $this->employeeRepository->salary();
+        // The selected employee's details and duty times, for the page and its print / export
+        $selected = $eid > 0 ? $employees->firstWhere('employee_id', $eid) : null;
+
         return view('attendance', [
+            'selected' => $selected,
+            'duty' => $selected ? $this->payrollRepository->hoursPerDay(collect([$selected]))[$selected->employee_id] : null,
             'eid' => $eid,
             'dto' => $dto,
             'rows' => $result['rows'],
@@ -51,59 +57,41 @@ class AttendanceController extends Controller
             'machineError' => $result['error'],
             'machineDb' => $this->attendanceRepository->machineDbStatus(),
             'dfrom' => $dfrom,
-            'employee' => $this->employeeRepository->salary(),
+            'employee' => $employees,
         ]);
     }
 
+    /**
+     * Attendance and salary of every salaried employee for a date range. Attendance is counted as
+     * the payroll sheet counts it (AttendanceRepository::rangeTotals) and the salary comes from the
+     * payroll calculation itself (PayrollRepository::estimate -> calculate), or the saved payroll line.
+     */
     public function asummary(AttendanceFilterRequest $request)
     {
         $this->authorize('access', Attendance::class);
         $filters = $request->validated();
         $dto = $filters['dto'] ?? null;
         $dfrom = $filters['dfrom'] ?? null;
-        $eid = (int) ($filters['employee_id'] ?? 0);
 
         $result = ['rows' => [], 'warnings' => [], 'error' => null];
         if (! empty($dfrom) && ! empty($dto)) {
-            $result = $this->attendance($eid, $dfrom, $dto);
+            $result = $this->attendance(0, $dfrom, $dto);
         }
+        $range = $this->attendanceRepository->rangeTotals($result['rows'] ?? [], $dto ?? '');
+        $sameMonth = $dfrom && $dto && substr($dfrom, 0, 7) === substr($dto, 0, 7);
 
         return view('asummary', [
-            'eid' => $eid,
             'dto' => $dto,
             'dfrom' => $dfrom,
-            'summary' => $this->calculateSummary($result['rows'] ?? []),
+            'summary' => $range['totals'],
+            'until' => $range['until'],
+            'synced' => $range['synced'],
+            'sameMonth' => $sameMonth,
+            'salaries' => $sameMonth ? $this->payrollRepository->estimate($dfrom, $dto, $range['totals']) : [],
+            'payroll' => $sameMonth ? $this->payrollRepository->get(substr($dfrom, 0, 7)) : null,
             'warnings' => $result['warnings'],
             'machineError' => $result['error'],
-            'employee' => $this->employeeRepository->salary(),
-            'transaction' => $this->transactionRepository->sAdvance($dfrom, $dto),
         ]);
-    }
-
-    /**
-     * Totals per employee (keyed by employee, so two employees sharing a machine number stay separate),
-     * from the same calculation as the Attendance page and the payroll sheet
-     * (AttendanceRepository::periodSummary): short time and overtime in hours (2 decimals).
-     */
-    private function calculateSummary(array $rows): array
-    {
-        return collect($rows)->groupBy('EID')->map(function ($employeeRows) {
-            $first = $employeeRows->first();
-            $s = $this->attendanceRepository->periodSummary($employeeRows->all());
-
-            return [
-                'NAME' => $first['NAME'],
-                'ENO' => $first['ENO'],
-                'EID' => $first['EID'],
-                'SALARY' => $first['SALARY'],
-                'TOTAL_SHORT' => $s['short_hours'],
-                'TOTAL_OVERTIME' => $s['overtime_hours'],
-                'TOTAL_ABSENTS' => $s['absent'],
-                // Company holidays (Work Holidays), paid; Sundays are not counted
-                'TOTAL_HOLIDAYS' => $employeeRows->where('DETAIL', 'Holiday')->count(),
-                'TOTAL_HOLD' => $s['hold'],
-            ];
-        })->all();
     }
 
     /**

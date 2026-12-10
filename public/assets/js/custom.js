@@ -140,30 +140,78 @@ $(document).ready(function () {
         });
     }
 
+    /* Report context a table can carry for every export (all optional):
+         data-export-title="..."                     report title (default: the page heading)
+         data-export-meta='[["Employee","..."],...]'   label / value pairs printed above the table
+         data-export-notes='["...", ...]'            explanations printed below it
+         data-export-footer="1"                      export the <tfoot> (totals) as well
+         data-export-filename="..."                  file name of Excel / CSV / PDF
+       so a printed or exported report can be read without the screen. */
+    function exportContext($table) {
+        var list = function (value) { return Array.isArray(value) ? value : []; };
+        var meta = list($table.data('export-meta')).filter(function (pair) {
+            return Array.isArray(pair) && pair[1] !== null && pair[1] !== undefined && String(pair[1]).trim() !== '';
+        }).map(function (pair) { return [String(pair[0]), String(pair[1])]; });
+        return {
+            title: $table.data('export-title') ? String($table.data('export-title')) : getPageTitle(),
+            meta: meta,
+            notes: list($table.data('export-notes')).map(String),
+            footer: !!$table.data('export-footer'),
+            filename: $table.data('export-filename') ? String($table.data('export-filename')) : undefined,
+            lines: meta.map(function (pair) { return pair[0] + ': ' + pair[1]; })
+        };
+    }
+
+    function csvLine(text) {
+        return '"' + String(text).replace(/"/g, '""') + '"';
+    }
+
     function initializeDataTable(table) {
         var $table = $(table);
         if ($.fn.DataTable.isDataTable(table)) {
             $table.DataTable().destroy();
         }
         removePlaceholderRows(table);
+        var ctx = exportContext($table);
+        var hasMeta = ctx.meta.length > 0;
 
         $table.DataTable({
             dom: 'Bfrtip',
             pageLength: 200,
             buttons: [
-                { extend: 'copyHtml5', title: '', exportOptions: exportOptions },
-                { extend: 'excelHtml5', title: getPageTitle(), exportOptions: exportOptions },
-                { extend: 'csvHtml5', title: getPageTitle(), exportOptions: exportOptions },
+                {
+                    extend: 'copyHtml5', title: '', footer: ctx.footer, exportOptions: exportOptions,
+                    messageTop: hasMeta ? ctx.title + '\n' + ctx.lines.join('\n') : null,
+                    messageBottom: ctx.notes.length ? ctx.notes.join('\n') : null
+                },
+                {
+                    extend: 'excelHtml5', title: ctx.title, filename: ctx.filename, footer: ctx.footer, exportOptions: exportOptions,
+                    messageTop: hasMeta ? ctx.lines.join('   |   ') : null,
+                    messageBottom: ctx.notes.length ? ctx.notes.join(' ') : null
+                },
+                {
+                    extend: 'csvHtml5', title: ctx.title, filename: ctx.filename, footer: ctx.footer, exportOptions: exportOptions,
+                    customize: function (csv) {
+                        if (!hasMeta && !ctx.notes.length) return csv;
+                        var top = [ctx.title].concat(ctx.lines).map(csvLine).join('\n') + '\n\n';
+                        var bottom = ctx.notes.length ? '\n\n' + ctx.notes.map(csvLine).join('\n') : '';
+                        return top + csv + bottom;
+                    }
+                },
                 {
                     extend: 'pdfHtml5',
-                    title: getPageTitle(),
+                    title: ctx.title,
+                    filename: ctx.filename,
+                    footer: ctx.footer,
                     orientation: $table.find('thead tr:last th').length > 7 ? 'landscape' : 'portrait',
                     exportOptions: exportOptions,
                     customize: function (doc) {
                         // Header row styled like the prints; wide tables use the full width
                         doc.styles.tableHeader = { bold: true, fontSize: 10, color: '#1f3a5f', fillColor: '#e9eef4' };
                         doc.defaultStyle.fontSize = 8.5;
-                        var body = doc.content[1] && doc.content[1].table;
+                        var index = -1;
+                        doc.content.forEach(function (item, i) { if (index === -1 && item && item.table) index = i; });
+                        var body = index > -1 ? doc.content[index].table : null;
                         if (body) {
                             // Short columns (numbers, dates, codes) take their content width;
                             // longer text columns share the rest of the page
@@ -181,6 +229,24 @@ $(document).ready(function () {
                             }
                             body.headerRows = 1;
                         }
+                        if (index > -1 && hasMeta) {
+                            // Report context above the table: label / value pairs, three per row
+                            var rows = [];
+                            for (var i = 0; i < ctx.meta.length; i += 3) {
+                                var row = [];
+                                for (var j = i; j < i + 3; j++) {
+                                    var pair = ctx.meta[j];
+                                    row.push(pair ? { text: [{ text: pair[0] + ': ', color: '#6b707a' }, { text: pair[1], bold: true }] } : '');
+                                }
+                                rows.push(row);
+                            }
+                            doc.content.splice(index, 0, {
+                                table: { widths: ['*', '*', '*'], body: rows }, layout: 'noBorders', fontSize: 8.5, margin: [0, 0, 0, 8]
+                            });
+                        }
+                        if (ctx.notes.length) {
+                            doc.content.push({ text: ctx.notes.join('\n'), fontSize: 7.5, color: '#6b707a', margin: [0, 8, 0, 0] });
+                        }
                     }
                 },
                 {
@@ -188,7 +254,7 @@ $(document).ready(function () {
                     title: '',
                     footer: true,
                     customize: function (win) {
-                        window.dtPrintCustomize(win, getPageTitle());
+                        window.dtPrintCustomize(win, ctx.title, { meta: ctx.meta, notes: ctx.notes });
                     },
                     exportOptions: exportOptions
                 }

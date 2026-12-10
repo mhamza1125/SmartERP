@@ -6,6 +6,8 @@
     $lateTime = number_format((float) $item->late_hours, 2) . ' hrs';
     $earnings = $item->salary_for_days + $item->overtime_amount;
     $deductions = $item->late_deduction + $item->temp_advance + $item->fixed_advance_deduction;
+    // Total salary is rounded to the nearest 10 (PayrollRepository::roundSalary)
+    $roundOff = \App\Repositories\PayrollRepository::roundOff($item);
 @endphp
 
 @section('title', 'Salary_Slip_' . ($item->employee_no ?? $item->employee_id) . '_' . $item->month)
@@ -74,6 +76,12 @@
 </div>
 
 <div class="totals-section avoid-break">
+    @if(abs($roundOff) >= 0.005)
+    <div class="total-row">
+        <span>Round Off</span>
+        <span class="amount">{{ ($roundOff > 0 ? '+' : '') . number_format($roundOff, 2) }}</span>
+    </div>
+    @endif
     <div class="total-row grand-total">
         <span>Total Salary (Final Payable)</span>
         <span class="amount">{{ number_format($item->net_salary, 2) }}</span>

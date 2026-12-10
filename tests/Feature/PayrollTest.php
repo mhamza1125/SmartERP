@@ -71,24 +71,24 @@ class PayrollTest extends TestCase
         $this->assertEqualsWithDelta(480.77, $item->overtime_amount, 0.001);
         $this->assertEqualsWithDelta(72.12, $item->late_deduction, 0.001);
         $this->assertEqualsWithDelta(98500, $item->remaining_fixed_advance, 0.001);
-        $this->assertEqualsWithDelta(6139.42, $item->net_salary, 0.001);
+        $this->assertEqualsWithDelta(6140, $item->net_salary, 0.001); // 6,139.42 rounded to the nearest 10
         $this->assertSame($this->employee->designation, $item->designation);
 
         // Ledger: salary paid from cash, both deductions as Receive Loan entries outside cash balances
         $salary = Transaction::find($item->salary_transaction_id);
         $this->assertSame('salary', $salary->transaction_type);
-        $this->assertEqualsWithDelta(6139.42, $salary->credit, 0.001);
+        $this->assertEqualsWithDelta(6140, $salary->credit, 0.001);
         $temp = Transaction::find($item->temp_deduction_transaction_id);
         $fixed = Transaction::find($item->fixed_deduction_transaction_id);
         $this->assertSame(['receiveAdvance', Transaction::ADVANCE_TEMPORARY, 0], [$temp->transaction_type, $temp->advance_type, (int) $temp->ledger_flag]);
         $this->assertSame(['receiveAdvance', Transaction::ADVANCE_FIXED, 0], [$fixed->transaction_type, $fixed->advance_type, (int) $fixed->ledger_flag]);
-        $this->assertEqualsWithDelta($cashBefore - 6139.42, app(TransactionRepository::class)->cashBalance(), 0.001, 'only the salary leaves cash');
+        $this->assertEqualsWithDelta($cashBefore - 6140, app(TransactionRepository::class)->cashBalance(), 0.001, 'only the salary leaves cash');
         $this->assertEqualsWithDelta($openLoanBefore + 98500, app(PayrollRepository::class)->openFixedLoan($id), 0.001);
 
         // Pages and prints
         $this->get(route('payroll.index'))->assertOk()->assertSee('March 2031');
         $this->get(route('payroll.info', $this->month))->assertOk()->assertSee($this->employee->name);
-        $this->get(route('payroll.print', $this->month))->assertOk()->assertSee('Salary Sheet')->assertSee('6,139.42');
+        $this->get(route('payroll.print', $this->month))->assertOk()->assertSee('Salary Sheet')->assertSee('6,140.00');
         $this->get(route('payroll.slip', $item->payroll_item_id))->assertOk()->assertSee('Salary Slip')->assertSee('98,500.00');
         $this->get(route('payroll.edit', $this->month))->assertOk()->assertSee('Update Payroll');
 

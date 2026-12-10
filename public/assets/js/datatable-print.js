@@ -11,7 +11,8 @@
  * under a sub-folder such as http://host:8080/ERP/public.
  *
  * API:
- *   window.dtPrintCustomize(win, title)   DataTables print `customize` callback
+ *   window.dtPrintCustomize(win, title, context)   DataTables print `customize` callback;
+ *       context (optional): { meta: [[label, value], ...] shown above the table, notes: [text, ...] below it }
  *   window.dtExportCell(data, row, column, node)   exportOptions.format.body
  */
 (function (window, $) {
@@ -26,7 +27,7 @@
     var MONO     = '"Courier New",Courier,monospace';
 
     // Header text that marks a numeric column (right-aligned), and words that rule it out
-    var NUMERIC_HEAD = /\b(qty|quantity|price|rate|total|amount|debit|credit|balance|stock|weight|pcs|boxes|cartons|average|avg|ordered|received|returned|remaining|wages|cost|value|salary|paid|due)\b/i;
+    var NUMERIC_HEAD = /\b(qty|quantity|price|rate|total|amount|debit|credit|balance|stock|weight|pcs|boxes|cartons|average|avg|ordered|received|returned|remaining|wages|cost|value|salary|paid|due|hrs|hours|days|worked|absents?|overtime|short|deduction|advance|instalment|holidays|hold|min)\b/i;
     var NOT_NUMERIC_HEAD = /\b(no|name|date|from|to|by|type|description|method|reference|details|head|stage|remarks|reason|code|status|detail)\b/i;
 
     function config() {
@@ -118,7 +119,16 @@
             'table.dtp-data .sr { text-align: center !important; width: 1%; white-space: nowrap; }',
             'table.dtp-data tr { page-break-inside: avoid; }',
 
-            '.dtp-count { margin-top: 6px; font-size: 9px; color: ' + MUTED + '; text-align: right; }'
+            '.dtp-count { margin-top: 6px; font-size: 9px; color: ' + MUTED + '; text-align: right; }',
+
+            /* Report context: label / value pairs above the table, notes below it */
+            '.dtp-meta { display: grid; grid-template-columns: repeat(' + (landscape ? 4 : 3) + ', minmax(0, 1fr)); gap: 0;',
+            '  border: 1px solid ' + HAIRLINE + '; margin-bottom: 10px; }',
+            '.dtp-meta__item { padding: 4px 7px; border-bottom: 1px solid ' + HAIRLINE + '; border-right: 1px solid ' + HAIRLINE + '; min-width: 0; }',
+            '.dtp-meta__label { display: block; font-family: ' + MONO + '; font-size: 7.5px; text-transform: uppercase; letter-spacing: 0.08em; color: ' + MUTED + '; }',
+            '.dtp-meta__value { display: block; font-size: 10.5px; font-weight: 700; overflow-wrap: anywhere; }',
+            '.dtp-notes { margin-top: 8px; font-size: 8.5px; color: ' + MUTED + '; }',
+            '.dtp-notes p { margin-bottom: 3px; }'
         ].join('\n');
     }
 
@@ -160,7 +170,16 @@
         });
     }
 
-    function applyLayout(win, title) {
+    function metaHtml(meta) {
+        if (!meta || !meta.length) return '';
+        return '<div class="dtp-meta">' + meta.map(function (pair) {
+            return '<div class="dtp-meta__item"><span class="dtp-meta__label">' + escapeHtml(pair[0]) + '</span>' +
+                '<span class="dtp-meta__value">' + escapeHtml(pair[1]) + '</span></div>';
+        }).join('') + '</div>';
+    }
+
+    function applyLayout(win, title, context) {
+        context = context || {};
         var doc = win.document;
 
         // Replace DataTables' own styles and title
@@ -190,6 +209,9 @@
         frame.innerHTML = '<thead><tr><td>' + headerHtml(title) + '</td></tr></thead><tbody><tr><td></td></tr></tbody>';
         table.parentNode.insertBefore(frame, table);
         var cell = frame.tBodies[0].rows[0].cells[0];
+        if (context.meta && context.meta.length) {
+            cell.insertAdjacentHTML('beforeend', metaHtml(context.meta));
+        }
         cell.appendChild(table);
 
         var count = table.tBodies[0] ? table.tBodies[0].rows.length : 0;
@@ -197,10 +219,16 @@
         countEl.className = 'dtp-count';
         countEl.textContent = count + ' record' + (count === 1 ? '' : 's');
         cell.appendChild(countEl);
+
+        if (context.notes && context.notes.length) {
+            cell.insertAdjacentHTML('beforeend', '<div class="dtp-notes">' + context.notes.map(function (note) {
+                return '<p>' + escapeHtml(note) + '</p>';
+            }).join('') + '</div>');
+        }
     }
 
-    window.dtPrintCustomize = function (win, title) {
-        applyLayout(win, title);
+    window.dtPrintCustomize = function (win, title, context) {
+        applyLayout(win, title, context);
     };
 
 })(window, jQuery);

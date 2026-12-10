@@ -332,13 +332,7 @@ class AttendanceRepository implements GlobalInterface
             return ['totals' => [], 'synced' => false, 'until' => $start->toDateString(), 'warnings' => [], 'error' => null];
         }
         $result = $this->dailyAttendance($employees, $start->toDateString(), $until->toDateString());
-
-        // Count only up to the last day the machine has punches for (its last download): later
-        // days have no data yet and must not count as absent
-        $lastPunchDay = collect($result['rows'])->filter(fn ($row) => $row['PUNCHED'] ?? false)->max('DATE');
-        if ($lastPunchDay && $lastPunchDay < $until->toDateString()) {
-            $until = Carbon::parse($lastPunchDay);
-        }
+        $until = Carbon::parse($this->countedUntil($result['rows'], $until->toDateString()));
 
         $totals = collect($result['rows'])
             ->filter(fn ($row) => $row['DATE'] <= $until->toDateString())
@@ -362,6 +356,60 @@ class AttendanceRepository implements GlobalInterface
             'warnings' => $result['warnings'],
             'error' => $result['error'],
         ];
+    }
+
+    /**
+     * Per-employee totals of daily rows for a date range, counted the way the payroll sheet counts a
+     * month (monthTotals): absent days only up to countedUntil() (days after it have no machine data
+     * yet and count as worked), and no absents at all when the machine has no punch in the range
+     * (not downloaded yet: full attendance, synced = false).
+     *   working_days  days in the range that are not Sundays / company holidays
+     *   worked_days   working_days - absent_days (one-punch "hold" days are worked)
+     *   holidays      company holidays in the range (paid; Sundays are not counted)
+     *
+     * @return array{totals: array<int, array>, until: string, synced: bool}
+     */
+    public function rangeTotals(array $rows, string $dto): array
+    {
+        $until = $this->countedUntil($rows, $dto);
+        $synced = collect($rows)->contains(fn ($row) => ! empty($row['PUNCHED']));
+
+        $totals = collect($rows)->groupBy('EID')->map(function ($employeeRows) use ($until, $synced) {
+            $all = $this->periodSummary($employeeRows->all());
+            $counted = $this->periodSummary($employeeRows->filter(fn ($row) => $row['DATE'] <= $until)->all());
+            $absent = $synced ? $counted['absent'] : 0;
+            $first = $employeeRows->first();
+
+            return [
+                'EID' => $first['EID'],
+                'ENO' => $first['ENO'],
+                'NAME' => $first['NAME'],
+                'SALARY' => (float) $first['SALARY'],
+                'working_days' => $all['working_days'],
+                'worked_days' => max(0, $all['working_days'] - $absent),
+                'absent_days' => $absent,
+                'hold_days' => $counted['hold'],
+                'holidays' => $employeeRows->where('DETAIL', 'Holiday')->count(),
+                'punched_days' => $counted['punched'],
+                'short_hours' => round($counted['short'] / 60, 2),
+                'overtime_hours' => round($counted['overtime'] / 60, 2),
+            ];
+        })->all();
+
+        return ['totals' => $totals, 'until' => $until, 'synced' => $synced];
+    }
+
+    /**
+     * Last day whose attendance counts: $dto, but not after today and not after the machine's last
+     * punch among $rows (its last download). Later days have no machine data yet and must not count
+     * as absent. Used by the payroll sheet (monthTotals) and the salary summary.
+     */
+    public function countedUntil(array $rows, string $dto): string
+    {
+        $until = min($dto, Carbon::today()->toDateString());
+        $lastPunchDay = collect($rows)->filter(fn ($row) => $row['PUNCHED'] ?? false)->max('DATE');
+
+        return $lastPunchDay && $lastPunchDay < $until ? $lastPunchDay : $until;
     }
 
     /**
