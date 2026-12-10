@@ -29,7 +29,7 @@
                       <option value="" selected disabled>Select Customer</option>
                       @if($customer->count())
                         @foreach($customer as $item)
-                          <option value="{{$item->customer_id}}" {{ $transaction['payee_id'] == $item->customer_id ? 'selected' : '' }}>{{$item->customer_no}} - {{$item->fname}} {{$item->lname}} [{{$item->currency_name}}]</option>
+                          <option value="{{$item->customer_id}}" {{ $transaction['payee_id'] == $item->customer_id ? 'selected' : '' }}>{{ customerLabel($item->customer_no, $item->fname, $item->lname) }} [{{$item->currency_name}}]</option>
                         @endforeach
                       @endif
                     </select>

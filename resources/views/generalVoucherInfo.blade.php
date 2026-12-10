@@ -73,7 +73,7 @@
                       @elseif($transaction['transaction_to'] == 'employee' && $transaction['employee_no'])
                         {{$transaction['employee_no']}} - {{$transaction['employee_name'] ?? $transaction['name']}}
                       @elseif($transaction['transaction_to'] == 'customer' && $transaction['customer_no'])
-                        {{$transaction['customer_no']}} - {{$transaction['customer_name'] ?? $transaction['fname']}}
+                        {{ customerLabel($transaction['customer_no'], $transaction['customer_name'] ?? $transaction['fname']) }}
                       @else
                         N/A
                       @endif

@@ -566,7 +566,8 @@ class TransactionController extends Controller
                 return [
                     'id' => $customer->customer_id,
                     'no' => $customer->customer_no,
-                    'name' => $customer->fname,
+                    // Customer names only for users allowed to see them (customerLabel)
+                    'name' => auth()->user()->can('customer-names') ? $customer->fname : '',
                 ];
             })->toArray();
         }

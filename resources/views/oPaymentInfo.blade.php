@@ -63,7 +63,7 @@
               <div class="col-md-5">
                 <table class="table table-sm">
                   <tbody>
-                    <tr><td><b>Customer:</b> {{$transaction['customer_no']}} - {{$transaction['fname']}}</td></tr>
+                    <tr><td><b>Customer:</b> {{ customerLabel($transaction['customer_no'], $transaction['fname']) }}</td></tr>
                     <tr><td><b>Pay Date:</b> {{\Carbon\Carbon::parse($transaction['transaction_date'])->format('d-m-Y')}}</td></tr>
                     <tr><td><b>Order No:</b> {{$transaction['order_no']}}</td></tr>
                   </tbody>

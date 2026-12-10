@@ -132,6 +132,24 @@ if (! function_exists('transactionLabel')) {
     }
 }
 
+if (! function_exists('customerLabel')) {
+    /**
+     * A customer as shown on the cash / bank / transaction pages: "CU0014 - Name" for users allowed
+     * to see customer names (Gate customer-names, Admin), otherwise just "CU0014".
+     * customerLabel($no, $fname, $lname)
+     */
+    function customerLabel($customerNo, ...$nameParts): string
+    {
+        $no = trim((string) $customerNo);
+        $name = trim(implode(' ', array_map(fn ($part) => trim((string) $part), $nameParts)));
+        if ($name === '' || ! auth()->user()?->can('customer-names')) {
+            return $no;
+        }
+
+        return $no === '' ? $name : $no.' - '.$name;
+    }
+}
+
 if (! function_exists('financialDateAttributes')) {
     /**
      * min / max attributes of a financial date field: yesterday to today (App\Support\FinancialDate).

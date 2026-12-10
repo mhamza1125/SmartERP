@@ -30,7 +30,7 @@
                     <option value="">All Customers</option>
                     @foreach($customers as $customer)
                       <option value="{{ $customer->customer_id }}" {{ (isset($customer_id) && $customer_id == $customer->customer_id) ? 'selected' : '' }}>
-                        {{ $customer->customer_no }} - {{ $customer->fname }} {{ $customer->lname }}
+                        {{ customerLabel($customer->customer_no, $customer->fname, $customer->lname) }}
                       </option>
                     @endforeach
                   </select>
@@ -55,7 +55,7 @@
                     $selectedCustomer = $customers->firstWhere('customer_id', $customer_id);
                   @endphp
                   @if($selectedCustomer)
-                    for customer: {{ $selectedCustomer->customer_no }} - {{ $selectedCustomer->fname }} {{ $selectedCustomer->lname }}
+                    for customer: {{ customerLabel($selectedCustomer->customer_no, $selectedCustomer->fname, $selectedCustomer->lname) }}
                   @endif
                 @endif
               </div>
@@ -83,7 +83,7 @@
                       <td>{{$loop->index + 1}}</td>
                       <td>SLE-{{ date('Y') }}-{{ str_pad($item->transaction_id, 4, '0', STR_PAD_LEFT) }}</td>
                       <td>{{\Carbon\Carbon::parse($item->transaction_date)->format('d-m-Y')}}</td>
-                      <td>{{$item->customer_no}} - {{$item->fname}} {{$item->lname}}</td>
+                      <td>{{ customerLabel($item->customer_no, $item->fname, $item->lname) }}</td>
                       <td>{{$item->order_no}}</td>
                       <td>{{number_format($item->debit ? $item->debit : $item->credit, 2)}}</td>
                       <td>{{$item->fb_charges ? number_format($item->fb_charges, 2) : 'N/A'}}</td>

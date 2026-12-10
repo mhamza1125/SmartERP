@@ -97,6 +97,11 @@ class AuthServiceProvider extends ServiceProvider
         // permissions ticked for it under Settings > Roles & Permissions.
         Gate::before(fn (User $user) => $user->isAdmin() ? true : null);
 
+        // Customer names on the cash / bank / transaction pages: Admin only (Gate::before above);
+        // everyone else sees the customer number (customerLabel()). User decision 2026-12-10: the
+        // accountant must not see customer details; permissions were left unchanged.
+        Gate::define('customer-names', fn (User $user) => false);
+
         // Every check goes through the model policies above (permission names stored per role in
         // permission_role, editable under Settings > Roles & Permissions). Role-based generic gates
         // (show / create / edit / delete by role id) were removed so permissions are never

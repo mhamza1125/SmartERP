@@ -55,7 +55,7 @@
                           @elseif($item->transaction_to == 'employee' && $item->employee_no)
                             {{$item->employee_no}} - {{$item->employee_name ?? $item->name}}
                           @elseif($item->transaction_to == 'customer' && $item->customer_no)
-                            {{$item->customer_no}} - {{$item->customer_name ?? $item->fname}}
+                            {{ customerLabel($item->customer_no, $item->customer_name ?? $item->fname) }}
                           @else
                             N/A
                           @endif

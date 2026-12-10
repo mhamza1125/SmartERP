@@ -81,7 +81,7 @@
                         <option value="" selected disabled>Select Customer</option>
                         @if($customer->count())
                           @foreach($customer as $item)
-                            <option value="{{$item->customer_id}}" @if($transaction->payee_id == $item->customer_id && $transaction->transaction_to == 'customer') selected @endif>{{$item->customer_no}} - {{$item->fname}}</option>
+                            <option value="{{$item->customer_id}}" @if($transaction->payee_id == $item->customer_id && $transaction->transaction_to == 'customer') selected @endif>{{ customerLabel($item->customer_no, $item->fname) }}</option>
                           @endforeach
                         @endif
                       </select>

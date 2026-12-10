@@ -74,10 +74,10 @@ class OrderRepository implements GlobalInterface
 
     public function getOrder($id)
     {
-        // Used By Transaction AjaxOrder
+        // Used By Transaction AjaxOrder (customer payment form). Only the order fields the form uses:
+        // no customer details are sent to the cash / transaction users (user decision 2026-12-10).
         return Order::where('orders.customer_id', $id)
-            ->join('customers', 'customers.customer_id', '=', 'orders.customer_id')
-            ->select('orders.*', 'customers.*')
+            ->select('orders.order_id', 'orders.order_no', 'orders.job_no', 'orders.customer_id', 'orders.created_at')
             ->orderBy('orders.created_at', 'desc')
             ->get();
     }

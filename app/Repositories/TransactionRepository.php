@@ -1172,7 +1172,7 @@ class TransactionRepository implements GlobalInterface
             } elseif ($row->transaction_to === 'employee' && ($employee = $employees->get($row->payee_id))) {
                 $party = trim($employee->employee_no.' - '.$employee->name);
             } elseif ($row->transaction_to === 'customer' && ($customer = $customers->get($row->payee_id))) {
-                $party = trim($customer->customer_no.' - '.$customer->fname.' '.$customer->lname);
+                $party = customerLabel($customer->customer_no, $customer->fname, $customer->lname);
             } elseif ($row->transaction_to === 'expense') {
                 $party = $heads->get($row->payee_id);
             } elseif (in_array($row->transaction_to, ['asset', 'liability'], true)) {

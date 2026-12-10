@@ -44,7 +44,7 @@
                         @elseif($item->bank_holder == 'vendor' || $item->bank_holder == 'contractor')
                           {{$item->vendor_no}} - {{$item->fname}}
                         @elseif($item->bank_holder == 'customer')
-                          {{$item->customer_no}} - {{$item->cname}} {{$item->lname}}
+                          {{ customerLabel($item->customer_no, $item->cname, $item->lname) }}
                         @else
                           Admin / Self
                         @endif
