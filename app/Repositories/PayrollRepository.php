@@ -109,48 +109,112 @@ class PayrollRepository implements GlobalInterface
                 'created_by' => $payroll->created_by ?? auth()->id(),
             ]));
 
-            $monthLabel = Carbon::createFromFormat('Y-m', $data['month'])->format('F Y');
-            $employees = Employee::whereIn('employee_id', array_keys($data['employees']))->get()->keyBy('employee_id');
-            $hours = $this->hoursPerDay($employees);
-            $holidayDays = app(WorkHolidayRepository::class)->paidHolidayDays($data['month']);
-            $errors = [];
-
-            foreach ($data['employees'] as $employeeId => $input) {
-                $employee = $employees->get($employeeId);
-                if (! $employee) {
-                    continue;
-                }
-                // The loan is never taken from the form: always the open balance of the employee's
-                // Give Loan / repayment records (this payroll's own deductions were removed above)
-                $input['fixed_advance'] = $this->openFixedLoan((int) $employeeId);
-                // Hours per day always come from the department, never from the form
-                $input['hours_per_day'] = $hours[$employeeId]['hours'];
-                // Paid holidays always come from Work Holidays (the month's own days), never from the form
-                $ownDays = ($input['total_working_days'] ?? '') === '' ? (float) $data['total_working_days'] : (float) $input['total_working_days'];
-                $input['paid_holidays'] = min($holidayDays, max(0, $ownDays));
-                $item = $this->calculate((float) $employee->salary, $input, $period);
-                if ($item['net_salary'] < 0) {
-                    $errors["employees.{$employeeId}.fixed_advance_deduction"] = "{$employee->name}: deductions ("
-                        .number_format($item['temp_advance'] + $item['fixed_advance_deduction'] + $item['late_deduction'], 2)
-                        .') are more than the salary earned ('.number_format($item['salary_for_days'] + $item['overtime_amount'], 2).').';
-
-                    continue;
-                }
-
-                $item += $this->post($employeeId, $item, $payroll, $monthLabel);
-                PayrollItem::create(array_merge($item, [
-                    'payroll_id' => $payroll->payroll_id,
-                    'employee_id' => $employeeId,
-                    'designation' => $employee->designation,
-                ]));
-            }
-
-            if ($errors) {
-                throw ValidationException::withMessages($errors);
-            }
+            $this->saveLines($payroll, $data['employees'], $period, $payroll->payment_date, (int) $payroll->bank_id);
 
             return $payroll->payroll_id;
         });
+    }
+
+    /**
+     * A new month's payroll (the Create sheet). Never replaces a saved month: that is Edit
+     * (store / update), which needs the edit permission.
+     *
+     * @throws ValidationException when the month already has a payroll
+     */
+    public function create(array $data)
+    {
+        return DB::transaction(function () use ($data) {
+            if (Payroll::where('month', $data['month'])->lockForUpdate()->exists()) {
+                throw ValidationException::withMessages([
+                    'month' => 'Payroll for '.Carbon::createFromFormat('Y-m', $data['month'])->format('F Y')
+                        .' has already been started. Pay the remaining employees from Pay Remaining.',
+                ]);
+            }
+
+            return $this->store($data);
+        });
+    }
+
+    /**
+     * Pay Remaining: adds the given employees to a started month's payroll and posts their salary.
+     * The lines already saved and their transactions are never touched; an employee already in the
+     * payroll is refused. The month's period (total days, overtime rate) is the saved payroll's, the
+     * payment date and account are this payment's own (stored on the posted transactions).
+     *
+     * $data: payment_date, bank_id, employees[employee_id => [...]] as in store()
+     *
+     * @throws ValidationException when an employee is already paid or deductions exceed a salary
+     */
+    public function pay(string $month, array $data)
+    {
+        return DB::transaction(function () use ($month, $data) {
+            $payroll = Payroll::where('month', $month)->lockForUpdate()->first();
+            if (! $payroll) {
+                throw ValidationException::withMessages(['month' => 'No payroll started for this month.']);
+            }
+
+            $paid = PayrollItem::where('payroll_items.payroll_id', $payroll->payroll_id)
+                ->whereIn('payroll_items.employee_id', array_keys($data['employees']))
+                ->join('employees', 'employees.employee_id', '=', 'payroll_items.employee_id')
+                ->pluck('employees.name', 'payroll_items.employee_id');
+            if ($paid->isNotEmpty()) {
+                throw ValidationException::withMessages($paid->mapWithKeys(fn ($name, $id) => [
+                    "employees.{$id}.actual_working_days" => "{$name} has already been paid for this month. Ask an admin to edit the payroll to change it.",
+                ])->all());
+            }
+
+            $this->saveLines($payroll, $data['employees'], $this->period($payroll->toArray()), $data['payment_date'], (int) $data['bank_id']);
+
+            return $payroll->payroll_id;
+        });
+    }
+
+    /**
+     * Calculate, post and save payroll lines. Paid on $paymentDate from $bankId (0 = cash).
+     *
+     * @throws ValidationException when deductions exceed an employee's salary
+     */
+    private function saveLines(Payroll $payroll, array $lines, array $period, string $paymentDate, int $bankId): void
+    {
+        $monthLabel = Carbon::createFromFormat('Y-m', $payroll->month)->format('F Y');
+        $employees = Employee::whereIn('employee_id', array_keys($lines))->get()->keyBy('employee_id');
+        $hours = $this->hoursPerDay($employees);
+        $holidayDays = app(WorkHolidayRepository::class)->paidHolidayDays($payroll->month);
+        $errors = [];
+
+        foreach ($lines as $employeeId => $input) {
+            $employee = $employees->get($employeeId);
+            if (! $employee) {
+                continue;
+            }
+            // The loan is never taken from the form: always the open balance of the employee's
+            // Give Loan / repayment records (this payroll's own deductions were removed above)
+            $input['fixed_advance'] = $this->openFixedLoan((int) $employeeId);
+            // Hours per day always come from the department, never from the form
+            $input['hours_per_day'] = $hours[$employeeId]['hours'];
+            // Paid holidays always come from Work Holidays (the month's own days), never from the form
+            $ownDays = ($input['total_working_days'] ?? '') === '' ? (float) $period['total_working_days'] : (float) $input['total_working_days'];
+            $input['paid_holidays'] = min($holidayDays, max(0, $ownDays));
+            $item = $this->calculate((float) $employee->salary, $input, $period);
+            if ($item['net_salary'] < 0) {
+                $errors["employees.{$employeeId}.fixed_advance_deduction"] = "{$employee->name}: deductions ("
+                    .number_format($item['temp_advance'] + $item['fixed_advance_deduction'] + $item['late_deduction'], 2)
+                    .') are more than the salary earned ('.number_format($item['salary_for_days'] + $item['overtime_amount'], 2).').';
+
+                continue;
+            }
+
+            $item += $this->post($employeeId, $item, $paymentDate, $bankId, $monthLabel);
+            PayrollItem::create(array_merge($item, [
+                'payroll_id' => $payroll->payroll_id,
+                'employee_id' => $employeeId,
+                'designation' => $employee->designation,
+            ]));
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     /**
@@ -319,6 +383,8 @@ class PayrollRepository implements GlobalInterface
             return (object) [
                 'employee' => $employee,
                 'included' => $saved !== null || ! $items->count(),
+                // Already in the saved payroll (Pay Remaining shows it locked)
+                'paid' => $saved !== null,
                 // Own total days: saved, else the header's (filled in by the sheet)
                 'total_working_days' => $saved?->total_working_days,
                 // Worked days: saved, else total days - absent days on the machine - paid holidays,
@@ -355,22 +421,31 @@ class PayrollRepository implements GlobalInterface
             return collect();
         }
 
+        // paid_date / paid_bank_id: the line's own salary payment (Pay Remaining pays on other days / accounts)
         return PayrollItem::where('payroll_items.payroll_id', $payroll->payroll_id)
             ->join('employees', 'employees.employee_id', '=', 'payroll_items.employee_id')
-            ->select('payroll_items.*', 'employees.employee_no', 'employees.name', 'employees.cnic')
+            ->leftJoin('transactions as salary', 'salary.transaction_id', '=', 'payroll_items.salary_transaction_id')
+            ->select('payroll_items.*', 'employees.employee_no', 'employees.name', 'employees.cnic',
+                'salary.transaction_date as paid_date', 'salary.bank_id as paid_bank_id')
             ->orderBy('employees.name')
             ->get();
     }
 
-    /** One saved item with its employee and payroll. */
+    /**
+     * One saved item with its employee and payroll. Payment date and account are the line's own
+     * salary payment's (Pay Remaining), else the payroll's (no salary posted: net 0).
+     */
     public function item(int $payrollItemId)
     {
         return PayrollItem::where('payroll_items.payroll_item_id', $payrollItemId)
             ->join('employees', 'employees.employee_id', '=', 'payroll_items.employee_id')
             ->join('payrolls', 'payrolls.payroll_id', '=', 'payroll_items.payroll_id')
             ->leftJoin('heads as dhead', 'dhead.head_id', '=', 'employees.department_id')
+            ->leftJoin('transactions as salary', 'salary.transaction_id', '=', 'payroll_items.salary_transaction_id')
             ->select('payroll_items.*', 'employees.employee_no', 'employees.name', 'employees.cnic', 'dhead.name as department',
-                'payrolls.month', 'payrolls.payment_date', 'payrolls.bank_id',
+                'payrolls.month',
+                DB::raw('COALESCE(salary.transaction_date, payrolls.payment_date) as payment_date'),
+                DB::raw('COALESCE(salary.bank_id, payrolls.bank_id) as bank_id'),
                 'payrolls.overtime_multiplier', 'payrolls.late_multiplier')
             ->first();
     }
@@ -485,12 +560,12 @@ class PayrollRepository implements GlobalInterface
     }
 
     /** Post an employee's salary and deductions; returns the transaction ids. */
-    private function post(int $employeeId, array $item, Payroll $payroll, string $monthLabel): array
+    private function post(int $employeeId, array $item, string $paymentDate, int $bankId, string $monthLabel): array
     {
         $base = [
             'payee_id' => $employeeId,
             'transaction_to' => 'employee',
-            'transaction_date' => $payroll->payment_date,
+            'transaction_date' => $paymentDate,
             'payee_bank_id' => 0,
             'created_by' => auth()->id(),
         ];
@@ -498,7 +573,7 @@ class PayrollRepository implements GlobalInterface
 
         if ($item['net_salary'] > 0) {
             $ids['salary_transaction_id'] = Transaction::create(array_merge($base, [
-                'bank_id' => $payroll->bank_id,
+                'bank_id' => $bankId,
                 'transaction_type' => 'salary',
                 'credit' => $item['net_salary'],
                 'debit' => 0,

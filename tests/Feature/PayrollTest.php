@@ -118,6 +118,73 @@ class PayrollTest extends TestCase
         $this->assertNull(Payroll::where('month', $this->month)->first());
     }
 
+    /**
+     * Paying one by one with only the create permission: the first employee starts the month,
+     * the next is added on Pay Remaining; the paid line is locked and never replaced.
+     */
+    public function test_remaining_employees_are_paid_one_by_one_without_edit_permission(): void
+    {
+        $second = Employee::where('employee_type_id', 39)->where('employee_id', '!=', $this->employee->employee_id)->first();
+        if (! $second) {
+            $this->markTestSkipped('Needs two salary employees.');
+        }
+        $second->update(['salary' => 20000]);
+        $first = $this->employee->employee_id;
+        $this->actingAs($this->payrollClerk());
+
+        $this->post(route('payroll.store'), $this->sheet(['actual_working_days' => 26]))
+            ->assertSessionHasNoErrors()->assertRedirect(route('payroll.info', $this->month));
+        $firstItem = $this->item();
+        $firstSalaryId = $firstItem->salary_transaction_id;
+
+        // Create again for the month: refused, nothing replaced
+        $this->get(route('payroll.create', ['month' => $this->month]))->assertRedirect(route('payroll.pay', $this->month));
+        $this->post(route('payroll.store'), $this->sheet(['actual_working_days' => 10]))->assertRedirect(route('payroll.pay', $this->month));
+        $this->assertSame($firstSalaryId, $this->item()->salary_transaction_id);
+        // No edit / delete for this role
+        $this->get(route('payroll.edit', $this->month))->assertForbidden();
+
+        // Pay Remaining: first employee locked, second payable
+        $this->get(route('payroll.pay', $this->month))->assertOk()->assertSee('Pay Selected Employees')->assertSee('1 of');
+
+        // Paying the first again is refused; the form's period is ignored (saved 26 days used)
+        $this->post(route('payroll.payStore', $this->month), $this->payRow($first, ['actual_working_days' => 5]))
+            ->assertSessionHasErrors("employees.{$first}.actual_working_days");
+        $this->assertSame($firstSalaryId, $this->item()->salary_transaction_id);
+
+        $this->post(route('payroll.payStore', $this->month), $this->payRow($second->employee_id, ['actual_working_days' => 13]) + ['total_working_days' => 13])
+            ->assertSessionHasNoErrors()->assertRedirect(route('payroll.info', $this->month));
+
+        $items = PayrollItem::where('payroll_id', $firstItem->payroll_id)->get()->keyBy('employee_id');
+        $this->assertCount(2, $items);
+        $this->assertSame($firstSalaryId, $items[$first]->salary_transaction_id, 'paid line untouched');
+        $this->assertEqualsWithDelta(10000, $items[$first]->net_salary, 0.001);
+        $this->assertEqualsWithDelta(10000, $items[$second->employee_id]->net_salary, 0.001, '20,000 x 13 / 26 saved days');
+        $this->assertNotNull(Transaction::find($items[$second->employee_id]->salary_transaction_id));
+        $this->get(route('payroll.info', $this->month))->assertOk()->assertSee($second->name);
+    }
+
+    /** A role with payroll access / show / create only (no edit, no delete). */
+    private function payrollClerk(): User
+    {
+        $role = \App\Models\Role::create(['name' => 'Test payroll clerk '.uniqid()]);
+        foreach (\DB::table('permissions')->whereIn('name', ['payroll_access', 'payroll_show', 'payroll_create'])->pluck('id') as $id) {
+            \DB::table('permission_role')->insert(['role_id' => $role->id, 'permission_id' => $id]);
+        }
+
+        return User::create(['name' => 'Clerk', 'email' => uniqid().'@test.local', 'password' => 'secret123', 'role_id' => $role->id]);
+    }
+
+    /** Pay Remaining form: one employee ticked. */
+    private function payRow(int $employeeId, array $row): array
+    {
+        return [
+            'payment_date' => \App\Support\FinancialDate::today(), 'bank_id' => 0,
+            'employee_ids' => [$employeeId],
+            'employees' => [$employeeId => $row + ['overtime_hours' => 0, 'late_hours' => 0, 'temp_advance' => 0, 'fixed_advance_deduction' => 0]],
+        ];
+    }
+
     private function giveLoan(float $amount, string $type, string $date): void
     {
         $this->post(route('transaction.store'), [

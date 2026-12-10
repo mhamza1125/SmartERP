@@ -3,6 +3,9 @@
 @php
   $monthLabel = \Carbon\Carbon::createFromFormat('Y-m', $selectedMonth)->format('F Y');
   $num = fn ($value) => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
+  // Pay Remaining: the employees already paid are locked; the month's period is the saved payroll's
+  $paying = ($mode ?? '') === 'pay';
+  $paidCount = $paying ? $rows->where('paid', true)->count() : 0;
 @endphp
 <section class="section">
   <div class="section-body">
@@ -10,7 +13,7 @@
       <div class="col-12">
         <div class="card">
           <div class="card-header">
-            <h4>{{ $editing ? 'Edit Payroll - ' . $monthLabel : 'Create Payroll' }}</h4>
+            <h4>{{ $paying ? 'Pay Remaining Employees - ' . $monthLabel : ($editing ? 'Edit Payroll - ' . $monthLabel : 'Create Payroll') }}</h4>
             <div class="card-header-action">
               <a href="{{ route('payroll.index') }}" class="btn btn-secondary">Back to Payroll</a>
             </div>
@@ -30,7 +33,18 @@
               </div>
             @endif
 
-            <form action="{{ $editing ? route('payroll.update', $selectedMonth) : route('payroll.store') }}" method="POST" id="payrollForm">
+            @if($paying)
+              <div class="alert alert-info py-2">
+                <strong>{{ $paidCount }} of {{ $rows->count() }} employees already paid.</strong>
+                Paid employees are locked (<span class="badge badge-success">Paid</span>) and cannot be changed here.
+                Tick the employees you are paying now and press <strong>Pay Selected Employees</strong>; only they are saved.
+                @can('payroll_edit', App\Models\User::class)
+                  To change a paid line, use <a href="{{ route('payroll.edit', $selectedMonth) }}">Edit</a>.
+                @endcan
+              </div>
+            @endif
+
+            <form action="{{ $paying ? route('payroll.payStore', $selectedMonth) : ($editing ? route('payroll.update', $selectedMonth) : route('payroll.store')) }}" method="POST" id="payrollForm">
               @csrf
               @if($editing) @method('PUT') @endif
               @unless($editing)<input type="hidden" name="month" value="{{ $selectedMonth }}">@endunless
@@ -51,6 +65,8 @@
                       @endforeach
                     </select>
                     <small class="form-text text-muted">Change it to move this payroll to another month.</small>
+                  @elseif($paying)
+                    <input type="text" class="form-control" value="{{ $monthLabel }}" readonly tabindex="-1">
                   @else
                     <select class="form-control" id="monthSelector">
                       @if(! array_key_exists($selectedMonth, $monthOptions))
@@ -65,20 +81,21 @@
                 <div class="form-group">
                   <label>Total Working Days <span class="text-danger">*</span></label>
                   <input type="number" step="0.01" min="1" max="31" class="form-control js-period" name="total_working_days" id="total_working_days"
-                         value="{{ old('total_working_days', $num($period['total_working_days'])) }}" required>
+                         value="{{ old('total_working_days', $num($period['total_working_days'])) }}" required @if($paying) readonly tabindex="-1" title="The month's payroll uses these days for every employee" @endif>
                   <small class="form-text text-muted">Sundays left out; holidays stay in.</small>
                 </div>
                 <div class="form-group">
                   <label>Payment Date <span class="text-danger">*</span></label>
+                  {{-- Pay Remaining: this payment's own date (the salary transactions of the employees paid now) --}}
                   <input type="date" class="form-control" name="payment_date"
-                         value="{{ old('payment_date', $payroll?->payment_date ?? \App\Support\FinancialDate::today()) }}" required
-                         {{ financialDateAttributes($payroll?->payment_date) }}>
+                         value="{{ old('payment_date', $paying ? \App\Support\FinancialDate::today() : ($payroll?->payment_date ?? \App\Support\FinancialDate::today())) }}" required
+                         {{ financialDateAttributes($paying ? null : $payroll?->payment_date) }}>
                   {{ financialDateHint() }}
                 </div>
                 <div class="form-group">
                   <label>Overtime Rate <small class="text-muted">x hourly wage</small></label>
                   <input type="number" step="0.01" min="0" max="10" class="form-control js-period" name="overtime_multiplier" id="overtime_multiplier"
-                         value="{{ old('overtime_multiplier', $num($period['overtime_multiplier'])) }}" required>
+                         value="{{ old('overtime_multiplier', $num($period['overtime_multiplier'])) }}" required @if($paying) readonly tabindex="-1" @endif>
                 </div>
                 <div class="form-group">
                   <label>Short Time Deduction <small class="text-muted">x hourly wage</small></label>
@@ -119,9 +136,9 @@
                   <div class="alert alert-light border py-2 mb-2 d-flex flex-wrap align-items-center justify-content-between">
                     <span>
                       <strong>Attendance:</strong> worked days, overtime and late hours are filled in from the machine{{ $attendance['until'] < $monthEnd ? ' (data up to ' . formatDate($attendance['until']) . ')' : '' }}.
-                      @if($payroll) Saved values are kept; the machine figure is under each box. @endif
+                      @if($payroll && ! $paying) Saved values are kept; the machine figure is under each box. @endif
                     </span>
-                    @if($payroll)
+                    @if($payroll && ! $paying)
                       <button type="button" class="btn btn-sm btn-outline-primary" id="useAttendance">Use attendance figures</button>
                     @endif
                   </div>
@@ -168,7 +185,7 @@
                 <table class="table table-sm table-hover payroll-table" id="employeeTable">
                   <thead>
                     <tr>
-                      <th rowspan="2"><input type="checkbox" id="selectAll" title="Select all"></th>
+                      <th rowspan="2"><input type="checkbox" id="selectAll" title="{{ $paying ? 'Select all unpaid' : 'Select all' }}"></th>
                       <th rowspan="2">Employee</th>
                       <th rowspan="2" class="num">Gross Salary</th>
                       <th colspan="6" class="group">Attendance (days)</th>
@@ -202,10 +219,19 @@
                       @php
                         $id = $row->employee->employee_id;
                         $field = fn ($name, $default) => old("employees.{$id}.{$name}", $default);
-                        $checked = $oldIds !== null ? in_array((string) $id, array_map('strval', $oldIds), true) : $row->included;
+                        // Pay Remaining: paid rows locked, unpaid ones start unticked (paid one by one)
+                        $locked = $paying && $row->paid;
+                        $checked = $oldIds !== null ? in_array((string) $id, array_map('strval', $oldIds), true) : ($paying ? false : $row->included);
+                        $lock = $locked ? 'disabled' : '';
                       @endphp
-                      <tr class="payroll-row" data-gross="{{ (float) $row->employee->salary }}" data-hours="{{ $row->hours_per_day['hours'] ?? 0 }}" data-holidays="{{ $row->paid_holidays }}">
-                        <td><input type="checkbox" name="employee_ids[]" value="{{ $id }}" class="employee-checkbox" {{ $checked ? 'checked' : '' }}></td>
+                      <tr class="payroll-row{{ $locked ? ' payroll-row--paid table-light text-muted' : '' }}" data-gross="{{ (float) $row->employee->salary }}" data-hours="{{ $row->hours_per_day['hours'] ?? 0 }}" data-holidays="{{ $row->paid_holidays }}">
+                        <td>
+                          @if($locked)
+                            <span class="badge badge-success" title="Already paid this month: locked">Paid</span>
+                          @else
+                            <input type="checkbox" name="employee_ids[]" value="{{ $id }}" class="employee-checkbox" {{ $checked ? 'checked' : '' }}>
+                          @endif
+                        </td>
                         <td class="text-nowrap">
                           <strong>{{ $row->employee->name }}</strong>
                           <div class="small text-muted">{{ $row->employee->employee_no }}{{ $row->employee->designation ? ' · ' . $row->employee->designation : '' }}</div>
@@ -225,8 +251,8 @@
                           @endif
                         </td>
                         <td class="num">{{ number_format((float) $row->employee->salary, 2) }}</td>
-                        <td><input type="number" step="0.01" min="0" max="31" class="form-control form-control-sm js-input" data-field="total" name="employees[{{ $id }}][total_working_days]" value="{{ $field('total_working_days', $row->total_working_days !== null ? $num($row->total_working_days) : '') }}" title="This employee's total days (default: the header's). The salary is divided by these days."></td>
-                        <td><input type="number" step="0.01" min="0" max="31" class="form-control form-control-sm js-input" data-field="actual" name="employees[{{ $id }}][actual_working_days]" value="{{ $field('actual_working_days', $row->actual_working_days !== null ? $num($row->actual_working_days) : '') }}" @if($row->attendance) data-absent="{{ $row->attendance['absent_days'] }}" @endif>
+                        <td><input type="number" step="0.01" min="0" max="31" class="form-control form-control-sm js-input" data-field="total" {{ $lock }} name="employees[{{ $id }}][total_working_days]" value="{{ $field('total_working_days', $row->total_working_days !== null ? $num($row->total_working_days) : '') }}" title="This employee's total days (default: the header's). The salary is divided by these days."></td>
+                        <td><input type="number" step="0.01" min="0" max="31" class="form-control form-control-sm js-input" data-field="actual" {{ $lock }} name="employees[{{ $id }}][actual_working_days]" value="{{ $field('actual_working_days', $row->actual_working_days !== null ? $num($row->actual_working_days) : '') }}" @if($row->attendance) data-absent="{{ $row->attendance['absent_days'] }}" @endif>
                           @if($row->attendance)
                             @if($row->attendance['punched_days'] === 0)
                               <small class="d-block text-danger text-nowrap" title="The machine has no punch of this employee this month">No punches</small>
@@ -235,7 +261,7 @@
                             @endif
                           @endif
                           <small class="d-block text-danger js-worked-hint" hidden></small></td>
-                        <td><input type="number" step="0.01" min="0" max="31" class="form-control form-control-sm js-input" data-field="leaves" name="employees[{{ $id }}][paid_leaves]" value="{{ $field('paid_leaves', $num($row->paid_leaves)) }}" title="Paid leave days (not deducted)"></td>
+                        <td><input type="number" step="0.01" min="0" max="31" class="form-control form-control-sm js-input" data-field="leaves" {{ $lock }} name="employees[{{ $id }}][paid_leaves]" value="{{ $field('paid_leaves', $num($row->paid_leaves)) }}" title="Paid leave days (not deducted)"></td>
                         <td class="num"><span class="js-holidays"></span>
                           @if($row->saved_paid_holidays !== null && abs($row->saved_paid_holidays - $row->paid_holidays) > 0.001)
                             <small class="d-block text-danger text-nowrap" title="This line was saved with {{ $num($row->saved_paid_holidays) }} paid holidays; the holidays of the month have changed since. Saving again pays {{ $num($row->paid_holidays) }}.">saved {{ $num($row->saved_paid_holidays) }}</small>
@@ -243,16 +269,16 @@
                         <td class="num js-absent"></td>
                         <td class="num text-nowrap js-paid-days"></td>
                         <td class="num js-salary-days"></td>
-                        <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="ot" name="employees[{{ $id }}][overtime_hours]" value="{{ $field('overtime_hours', $num($row->overtime_hours)) }}" @if($row->attendance) data-machine="{{ $row->attendance['overtime_hours'] }}" @endif>
+                        <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="ot" {{ $lock }} name="employees[{{ $id }}][overtime_hours]" value="{{ $field('overtime_hours', $num($row->overtime_hours)) }}" @if($row->attendance) data-machine="{{ $row->attendance['overtime_hours'] }}" @endif>
                           @if($row->attendance)<small class="d-block text-muted text-nowrap" title="Overtime from the attendance machine">Att. {{ number_format($row->attendance['overtime_hours'], 2) }}</small>@endif</td>
                         <td class="num js-ot-rate"></td>
                         <td class="num js-ot-amount"></td>
-                        <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="late" name="employees[{{ $id }}][late_hours]" value="{{ $field('late_hours', $num($row->late_hours)) }}" title="Short time this month, in hours (e.g. 1.25 = 1 h 15 min): hours under the 8-hour duty" @if($row->attendance) data-machine="{{ $row->attendance['short_hours'] }}" @endif>
+                        <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="late" {{ $lock }} name="employees[{{ $id }}][late_hours]" value="{{ $field('late_hours', $num($row->late_hours)) }}" title="Short time this month, in hours (e.g. 1.25 = 1 h 15 min): hours under the 8-hour duty" @if($row->attendance) data-machine="{{ $row->attendance['short_hours'] }}" @endif>
                           @if($row->attendance)<small class="d-block text-muted text-nowrap" title="Short time from the attendance machine">Att. {{ number_format($row->attendance['short_hours'], 2) }}</small>@endif</td>
                         <td class="num js-late-amount"></td>
-                        <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="temp" name="employees[{{ $id }}][temp_advance]" value="{{ $field('temp_advance', $num($row->temp_advance)) }}"></td>
+                        <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="temp" {{ $lock }} name="employees[{{ $id }}][temp_advance]" value="{{ $field('temp_advance', $num($row->temp_advance)) }}"></td>
                         <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="loan" name="employees[{{ $id }}][fixed_advance]" value="{{ $num($row->fixed_advance) }}" readonly tabindex="-1" title="Open loan from the employee's Give Loan / repayment records"></td>
-                        <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="instalment" name="employees[{{ $id }}][fixed_advance_deduction]" value="{{ $field('fixed_advance_deduction', $num($row->fixed_advance_deduction)) }}">
+                        <td><input type="number" step="0.01" min="0" class="form-control form-control-sm js-input" data-field="instalment" {{ $lock }} name="employees[{{ $id }}][fixed_advance_deduction]" value="{{ $field('fixed_advance_deduction', $num($row->fixed_advance_deduction)) }}">
                           <small class="d-block text-muted text-nowrap js-instalment-ratio" title="Deduction as a share of the outstanding loan and of gross salary"></small></td>
                         <td class="num js-remaining"></td>
                         <td class="num js-net font-weight-bold"></td>
@@ -263,7 +289,7 @@
                   </tbody>
                   <tfoot>
                     <tr>
-                      <th colspan="9" class="text-right">Selected employees total</th>
+                      <th colspan="9" class="text-right">{{ $paying ? 'Paying now (selected) total' : 'Selected employees total' }}</th>
                       <th class="num" id="sumSalaryDays"></th>
                       <th></th><th></th>
                       <th class="num" id="sumOvertime"></th>
@@ -279,13 +305,15 @@
                 </table>
               </div>
 
+              @unless($paying)
               <div class="form-group mt-3">
                 <label>Notes</label>
                 <textarea class="form-control" name="description" rows="2">{{ old('description', $payroll?->description) }}</textarea>
               </div>
+              @endunless
 
               <div class="text-right">
-                <button class="btn btn-success" type="submit">{{ $editing ? 'Update Payroll' : 'Process Payroll' }}</button>
+                <button class="btn btn-success mt-3" type="submit">{{ $paying ? 'Pay Selected Employees' : ($editing ? 'Update Payroll' : 'Process Payroll') }}</button>
                 <a href="{{ route('payroll.index') }}" class="btn btn-secondary">Cancel</a>
               </div>
             </form>
@@ -303,6 +331,8 @@
     var money = function (value) { return value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     var round2 = function (value) { return Math.round(value * 100) / 100; };
     var period = function (id) { return parseFloat(document.getElementById(id).value) || 0; };
+    // Paid rows on Pay Remaining have no checkbox: never selected
+    var isSelected = function (row) { var cb = row.querySelector('.employee-checkbox'); return !!(cb && cb.checked); };
     // Paid holidays of a row: the month's company holidays, at most the employee's own total days
     var holidaysOf = function (row) {
       var own = parseFloat(row.querySelector('[data-field="total"]').value) || 0;
@@ -378,7 +408,7 @@
         netCell.textContent = money(net);
         netCell.classList.toggle('text-danger', net < 0);
 
-        if (row.querySelector('.employee-checkbox').checked) {
+        if (isSelected(row)) {
           sums.days += salaryDays; sums.ot += otAmount; sums.late += lateAmount;
           sums.temp += input('temp'); sums.instalment += instalment; sums.net += net;
         }
@@ -463,7 +493,7 @@
       // Selected rows with more paid days than total days: say which, before the server refuses them
       var over = [];
       document.querySelectorAll('.payroll-row').forEach(function (row) {
-        if (row.querySelector('.employee-checkbox').checked && row.classList.contains('table-danger')) {
+        if (isSelected(row) && row.classList.contains('table-danger')) {
           over.push(row.querySelector('td.text-nowrap strong').textContent.trim());
         }
       });

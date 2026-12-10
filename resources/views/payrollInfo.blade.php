@@ -16,6 +16,7 @@
               <a href="{{ route('payroll.print', $payroll->month) }}" class="btn btn-info" target="_blank"><i class="fas fa-print"></i> Print Payroll</a>
               <a href="{{ route('payroll.vouchers', $payroll->month) }}" class="btn btn-primary" target="_blank" title="Payment voucher of every salary paid this month"><i class="fas fa-file-invoice-dollar"></i> Print All Payment Vouchers</a>
               <a href="{{ route('payroll.slips', $payroll->month) }}" class="btn btn-primary" target="_blank" title="Salary slip of every employee this month"><i class="fas fa-file-alt"></i> Print All Salary Slips</a>
+              @can('payroll_create', App\Models\User::class)<a href="{{ route('payroll.pay', $payroll->month) }}" class="btn btn-success" title="Pay the employees not paid yet; paid ones stay locked"><i class="fas fa-user-check"></i> Pay Remaining</a>@endcan
               @can('payroll_edit', App\Models\User::class)<a href="{{ route('payroll.edit', $payroll->month) }}" class="btn btn-warning"><i class="fas fa-edit"></i> Edit</a>@endcan
               <a href="{{ route('payroll.index') }}" class="btn btn-secondary">Back</a>
               @can('payroll_delete', App\Models\User::class)@include('deleteButton', ['url' => route('payroll.destroy', $payroll->month), 'check' => route('payroll.deleteCheck', $payroll->month), 'label' => 'Payroll ' . $payroll->month, 'class' => 'btn btn-danger', 'text' => '<i class="fas fa-trash"></i> Delete'])@endcan
@@ -76,6 +77,10 @@
                       <td class="text-nowrap">
                         <strong>{{ $item->name }}</strong>
                         <div class="small text-muted">{{ $item->employee_no }}{{ $item->designation ? ' · ' . $item->designation : '' }}</div>
+                        {{-- Paid on another day / from another account (Pay Remaining) --}}
+                        @if($item->paid_date && (substr($item->paid_date, 0, 10) !== substr($payroll->payment_date, 0, 10) || (int) $item->paid_bank_id !== (int) $payroll->bank_id))
+                          <div class="small text-info">Paid {{ formatDate($item->paid_date) }}{{ (int) $item->paid_bank_id !== (int) $payroll->bank_id ? ' · ' . ($accountNames[(int) $item->paid_bank_id] ?? '') : '' }}</div>
+                        @endif
                         @if($item->hours_per_day !== null)<div class="small text-muted">{{ $num($item->hours_per_day) }} hrs/day</div>@endif
                       </td>
                       <td class="num">{{ number_format($item->gross_salary, 2) }}</td>

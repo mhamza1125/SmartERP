@@ -109,8 +109,8 @@ class WorkHolidayTest extends TestCase
             $this->assertEqualsWithDelta(10000, $item->net_salary, 0.001);
         }
 
-        // One real absence is still deducted, the holidays are not: 10,000 x (22 + 4) / 27
-        $this->post(route('payroll.store'), $this->sheet('2031-12', 22))->assertSessionHasNoErrors();
+        // Re-saved (Edit; Create never replaces a saved month). One real absence is still deducted, the holidays are not: 10,000 x (22 + 4) / 27
+        $this->put(route('payroll.update', '2031-12'), $this->sheet('2031-12', 22))->assertSessionHasNoErrors();
         $this->assertEqualsWithDelta(9629.63, $this->item('2031-12')->salary_for_days, 0.001);
         $this->get(route('payroll.slip', $this->item('2031-12')->payroll_item_id))->assertOk()->assertSee('Paid Holidays');
     }

@@ -66,6 +66,7 @@
                           @unless($batch->legacy)
                             @if(auth()->user()->can('payroll_show', App\Models\User::class))<a href="{{ route('payroll.info', $batch->month) }}" class="btn btn-sm btn-info" title="View details"><i class="fas fa-eye"></i></a>@endif
                             @if(auth()->user()->can('payroll_show', App\Models\User::class))<a href="{{ route('payroll.print', $batch->month) }}" class="btn btn-sm btn-outline-info" title="Print payroll" target="_blank"><i class="fas fa-print"></i></a>@endif
+                            @if(auth()->user()->can('payroll_create', App\Models\User::class))<a href="{{ route('payroll.pay', $batch->month) }}" class="btn btn-sm btn-success" title="Pay remaining employees (paid ones stay locked)"><i class="fas fa-user-check"></i></a>@endif
                           @endunless
                           @can('payroll_edit', App\Models\User::class)<a href="{{ route('payroll.edit', $batch->month) }}" class="btn btn-sm btn-warning" title="Edit"><i class="fas fa-edit"></i></a>@endcan
 @can('payroll_delete', App\Models\User::class)@include('deleteButton', ['url' => route('payroll.destroy', $batch->month), 'check' => route('payroll.deleteCheck', $batch->month), 'label' => 'Payroll '.$batch->month, 'class' => 'btn btn-sm btn-danger', 'text' => '<i class="fas fa-trash"></i>'])@endcan

@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use App\Http\Requests\PayrollRequest;
+use App\Models\User;
 use App\Repositories\BankRepository;
 use App\Repositories\PayrollRepository;
 use App\Repositories\TransactionRepository;
@@ -41,18 +41,23 @@ class PayrollController extends Controller
 
         $month = $this->monthOrNull($request->query('month', Carbon::now()->format('Y-m'))) ?? Carbon::now()->format('Y-m');
         if ($this->payrollRepository->get($month)) {
-            return redirect()->route('payroll.edit', $month)
-                ->with('warning', 'Payroll for '.$this->monthLabel($month).' has already been processed. You can edit it below.');
+            return redirect()->route('payroll.pay', $month)
+                ->with('warning', 'Payroll for '.$this->monthLabel($month).' has already been started. Employees already paid are locked; tick the remaining ones to pay them.');
         }
 
-        return view('addPayroll', $this->sheetView($month, false));
+        return view('addPayroll', $this->sheetView($month, 'create'));
     }
 
     public function store(PayrollRequest $request)
     {
         $this->authorize('payroll_create', User::class);
         $data = $request->payroll();
-        $this->payrollRepository->store($data);
+        if ($this->payrollRepository->get($data['month'])) {
+            // Create never replaces a saved month (that is Edit); pay the rest on the Pay Remaining sheet
+            return redirect()->route('payroll.pay', $data['month'])
+                ->with('warning', 'Payroll for '.$this->monthLabel($data['month']).' has already been started. Nothing was saved: tick the employees still to be paid below.');
+        }
+        $this->payrollRepository->create($data);
 
         return redirect()->route('payroll.info', $data['month'])
             ->with('success', 'Payroll for '.$this->monthLabel($data['month']).' processed: '.count($data['employees']).' employee(s).');
@@ -66,7 +71,39 @@ class PayrollController extends Controller
             return redirect()->route('payroll.index')->with('error', 'Invalid month format');
         }
 
-        return view('addPayroll', $this->sheetView($month, true));
+        return view('addPayroll', $this->sheetView($month, 'edit'));
+    }
+
+    /**
+     * Pay Remaining sheet: a started month's payroll with the employees already paid locked
+     * (read-only) and the others to tick and pay. Needs only the create permission: lines already
+     * paid are never changed here (changing them is Edit).
+     */
+    public function pay($month)
+    {
+        $this->authorize('payroll_create', User::class);
+        if (! $this->monthOrNull($month)) {
+            return redirect()->route('payroll.index')->with('error', 'Invalid month format');
+        }
+        if (! $this->payrollRepository->get($month)) {
+            return redirect()->route('payroll.create', ['month' => $month]);
+        }
+
+        return view('addPayroll', $this->sheetView($month, 'pay'));
+    }
+
+    /** Pays the ticked employees of a started month; the lines already paid stay as they are. */
+    public function payStore(PayrollRequest $request, $month)
+    {
+        $this->authorize('payroll_create', User::class);
+        if (! $this->monthOrNull($month) || ! $this->payrollRepository->get($month)) {
+            return redirect()->route('payroll.index')->with('error', 'No payroll started for this month.');
+        }
+        $data = $request->payroll();
+        $this->payrollRepository->pay($month, $data);
+
+        return redirect()->route('payroll.info', $month)
+            ->with('success', 'Salary paid for '.$this->monthLabel($month).': '.count($data['employees']).' more employee(s).');
     }
 
     public function update(PayrollRequest $request, $month)
@@ -94,10 +131,15 @@ class PayrollController extends Controller
                 ->with('warning', 'This month has no salary breakdown yet. Save it once to record working days, overtime and advances.');
         }
 
+        $items = $this->payrollRepository->items($month);
+
         return view('payrollInfo', [
             'payroll' => $payroll,
-            'items' => $this->payrollRepository->items($month),
+            'items' => $items,
             'accountName' => $this->accountName($payroll->bank_id),
+            // Employees paid on the Pay Remaining sheet may be paid from another account
+            'accountNames' => $items->pluck('paid_bank_id')->filter(fn ($id) => $id !== null)->unique()
+                ->mapWithKeys(fn ($id) => [(int) $id => $this->accountName($id)])->all(),
         ]);
     }
 
@@ -192,7 +234,8 @@ class PayrollController extends Controller
         return response()->json(['balance' => $balance]);
     }
 
-    private function sheetView(string $month, bool $editing): array
+    /** @param  string  $mode  create | edit | pay (Pay Remaining: paid lines locked) */
+    private function sheetView(string $month, string $mode): array
     {
         $sheet = $this->payrollRepository->sheet($month);
         // Months offered on the sheet: October 2026 to December 2028 (user request 2026-11-19).
@@ -204,7 +247,8 @@ class PayrollController extends Controller
         }
 
         return [
-            'editing' => $editing,
+            'mode' => $mode,
+            'editing' => $mode === 'edit',
             'selectedMonth' => $month,
             'monthOptions' => $monthOptions,
             'payroll' => $sheet['payroll'],

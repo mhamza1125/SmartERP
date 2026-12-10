@@ -141,6 +141,9 @@ Route::post('/payroll', [PayrollController::class, 'store'])->name('payroll.stor
 Route::get('/payroll/{month}/info', [PayrollController::class, 'info'])->name('payroll.info');
 Route::get('/payroll/{month}/edit', [PayrollController::class, 'edit'])->name('payroll.edit');
 Route::put('/payroll/{month}', [PayrollController::class, 'update'])->name('payroll.update');
+// Pay Remaining: pay the employees not yet paid in a started month (create permission; paid lines locked)
+Route::get('/payroll/{month}/pay', [PayrollController::class, 'pay'])->name('payroll.pay');
+Route::post('/payroll/{month}/pay', [PayrollController::class, 'payStore'])->name('payroll.payStore');
 Route::get('/payroll/bank-balance/{bankId}', [PayrollController::class, 'getBankBalance'])->name('payroll.bankBalance');
 Route::get('/payroll/{month}/print', [PayrollController::class, 'printMonth'])->name('payroll.print');
 Route::get('/payroll/slip/{item}', [PayrollController::class, 'printSlip'])->name('payroll.slip');

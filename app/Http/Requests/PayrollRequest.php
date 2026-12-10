@@ -21,6 +21,32 @@ class PayrollRequest extends FormRequest
         return true;
     }
 
+    /** Pay Remaining (payroll.payStore): adds employees to a started month's payroll. */
+    private function paying(): bool
+    {
+        return $this->routeIs('payroll.payStore');
+    }
+
+    /**
+     * Pay Remaining: the month and its period (total days, overtime / late rates) are the saved
+     * payroll's, never the form's, so the lines already paid and the new ones use the same.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (! $this->paying()) {
+            return;
+        }
+        $payroll = \App\Models\Payroll::where('month', (string) $this->route('month'))->first();
+        if ($payroll) {
+            $this->merge([
+                'month' => $payroll->month,
+                'total_working_days' => (float) $payroll->total_working_days,
+                'overtime_multiplier' => (float) $payroll->overtime_multiplier,
+                'late_multiplier' => (float) $payroll->late_multiplier,
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -49,6 +75,9 @@ class PayrollRequest extends FormRequest
     /** Payment date of the payroll being saved again (edit: the route's month; create: the form's month). */
     private function savedPaymentDate(): ?string
     {
+        if ($this->paying()) {
+            return null; // a new payment: yesterday or today only
+        }
         $month = (string) ($this->route('month') ?? $this->input('month'));
 
         return $month !== '' ? \App\Models\Payroll::where('month', $month)->value('payment_date') : null;
