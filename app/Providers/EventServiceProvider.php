@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
+use App\Listeners\LogAuthActivity;
 use App\Models\Stock;
 use App\Models\StockItem;
 use App\Observers\StockItemObserver;
 use App\Observers\StockObserver;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
@@ -22,6 +25,9 @@ class EventServiceProvider extends ServiceProvider
         Registered::class => [
             SendEmailVerificationNotification::class,
         ],
+        // Activity Log: logins and logouts
+        Login::class => [LogAuthActivity::class],
+        Logout::class => [LogAuthActivity::class],
     ];
 
     /**

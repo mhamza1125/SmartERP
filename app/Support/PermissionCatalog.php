@@ -70,6 +70,7 @@ final class PermissionCatalog
         'Administration' => [
             'users' => ['Users', 'User accounts and the role each user has'],
             'roles' => ['Roles & Permissions', 'Roles and the permissions given to them'],
+            'activity_log' => ['Activity Log', 'Who created, changed or deleted what, and when (Access = log page and change history under records; View = one entry with all its values). Shows the values as saved, customer names included'],
         ],
     ];
 

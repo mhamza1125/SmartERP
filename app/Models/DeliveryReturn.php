@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class DeliveryReturn extends Model
 {
+    use Concerns\LogsChanges; // Activity Log (Settings > Activity Log)
+
     use HasFactory;
 
     protected $primaryKey = 'delivery_return_id';

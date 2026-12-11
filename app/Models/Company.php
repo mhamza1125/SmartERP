@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Company extends Model
 {
+    use Concerns\LogsChanges; // Activity Log (Settings > Activity Log)
+
     use HasFactory;
 
     protected $table = 'company';

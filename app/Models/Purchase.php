@@ -9,6 +9,8 @@ use Carbon\Carbon;
 
 class Purchase extends Model
 {
+    use Concerns\LogsChanges; // Activity Log (Settings > Activity Log)
+
     use HasFactory;
 
     protected $primaryKey = 'purchase_id';

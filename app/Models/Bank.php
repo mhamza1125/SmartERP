@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Bank extends Model
 {
+    use Concerns\LogsChanges; // Activity Log (Settings > Activity Log)
+
     use HasFactory;
 
     protected $primaryKey = 'bank_id';

@@ -54,6 +54,7 @@ trait HandlesDeletion
         // Audit trail (Spatie activity log): what was deleted, by whom, and what went with it
         activity('delete')
             ->causedBy(auth()->user())
+            ->event('deleted')
             ->withProperties(['cascades' => $impact->toArray()['cascades'], 'url' => request()->path()])
             ->log($impact->label.' deleted');
 

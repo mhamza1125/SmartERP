@@ -15,6 +15,11 @@ Things only you can do (production server, passwords, data). In order of urgency
     the duplicates ([DATA_FIXES.md](DATA_FIXES.md) F), then run it with
     `php artisan migrate --path=database/migrations/deferred/2026_11_25_100004_add_unique_index_to_stocks_stock_no.php`.
   - If one of the other UNIQUE migrations stops, it lists the duplicate numbers: correct them by hand, run again.
+- [ ] Activity Log (2026-12-11): `2026_12_11_000001` adds `activity_log.parent_type` / `parent_id` (so changes to
+  document lines show under the document) and the permissions `activity_log_access` / `activity_log_show` (Admin
+  only; give other roles under Settings > Roles & Permissions). Without it logging still works, but line changes
+  are not tied to their document. The log grows with every save; `php artisan activitylog:clean` removes entries
+  older than 365 days (`config/activitylog.php`) if it ever needs trimming.
 - [ ] Clear caches after deploying: `php artisan optimize:clear`.
 
 ## 2. Production `.env` (D11)

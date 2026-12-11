@@ -296,7 +296,8 @@
                 auth()->user()->can('users_access', App\Models\User::class) ||
                 auth()->user()->can('roles_access', App\Models\User::class) ||
                 auth()->user()->can('access', App\Models\Head::class) ||
-                auth()->user()->can('access', App\Models\Category::class))
+                auth()->user()->can('access', App\Models\Category::class) ||
+                auth()->user()->can('access', App\Models\ActivityLog::class))
             <li class="dropdown mb-4">
               <a href="#" class="menu-toggle nav-link has-dropdown"><i
                   data-feather="briefcase"></i><span>Settings</span></a>
@@ -315,6 +316,9 @@
                 @endcan
                 @can('access', App\Models\Category::class)
                   <li><a class="nav-link" href="{{ route('category') }}">Category</a></li>
+                @endcan
+                @can('access', App\Models\ActivityLog::class)
+                  <li><a class="nav-link" href="{{ route('activityLog.index') }}">Activity Log</a></li>
                 @endcan
                 {{-- Reset Test Data (destructive): Admin only through SettingsPolicy::resetData --}}
                 @can('resetData', App\Models\Settings::class)
@@ -338,6 +342,9 @@
         @endif
 
         @yield('content')
+
+        {{-- Who created / changed this record (record pages only, see ActivityHistoryComposer) --}}
+        @include('activityHistory')
       </div>
       <footer class="main-footer">
         <div class="footer-left">

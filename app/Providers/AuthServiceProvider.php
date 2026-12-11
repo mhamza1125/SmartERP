@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\ActivityLog;
 use App\Models\Asset;
 use App\Models\Liability;
 use App\Models\StockAdjustment;
@@ -25,6 +26,7 @@ use App\Models\Returns;
 use App\Models\Attendance;
 use App\Models\Settings;
 use App\Models\Transaction;
+use App\Policies\ActivityLogPolicy;
 use App\Policies\AssetPolicy;
 use App\Policies\LiabilityPolicy;
 use App\Policies\StockAdjustmentPolicy;
@@ -60,6 +62,7 @@ class AuthServiceProvider extends ServiceProvider
      */
     protected $policies = [
         User::class        => AdminPolicy::class,
+        ActivityLog::class => ActivityLogPolicy::class,
         Asset::class       => AssetPolicy::class,
         Liability::class   => LiabilityPolicy::class,
         StockAdjustment::class => StockAdjustmentPolicy::class,

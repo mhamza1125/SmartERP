@@ -104,7 +104,7 @@ Add domain-specific methods beyond these five as needed in each concrete reposit
 - File uploads: rules from `App\Support\Uploads` in the FormRequest (`imageRules()` / `productFileRules()`: allowed extensions, content type, size, no SVG, no double extensions), then store with `storeImage()` / `storeFile()` (random name, extension from the file's content, under `public/resources/{folder}`, which `public/resources/.htaccess` keeps from running scripts). Never keep the client's file name or extension
 - Enforce permissions at two layers: `$this->middleware(['auth', 'all'])` in the controller constructor (routes carry no middleware, D9) AND the controller Policy check
 - Control columns are set by the server, never taken from the form: `stock_type` / `stock_status` / `table_name` (`StockRepository::issuanceHeader()`, `Delivery::STOCK_HEADER`), order status / numbers / creator, line totals (price x quantity), `ledger_flag` / `transfer_pair_id`. Edits use an explicit field list, never `$request->input()`
-- Log all create/update/delete operations on critical models via Spatie activity log
+- Log all create/update/delete operations on critical models via Spatie activity log: a new document / master-data model gets `use Concerns\LogsChanges;` and an entry in `App\Support\ActivitySubjects::MODELS` (lines: `parent` => [document, fk]); a new record page gets an entry in `ActivitySubjects::pages()`
 
 ## 14. Frontend / AJAX Rules
 - Bootstrap for layout — do not introduce new CSS frameworks

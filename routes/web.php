@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\LiabilityController;
@@ -586,6 +587,10 @@ Route::get('/editLiability/{id}', [LiabilityController::class, 'edit'])->name('l
 Route::post('/liability/{id}', [LiabilityController::class, 'update'])->name('liability.update');
 Route::get('/liability/{id}/delete-check', [LiabilityController::class, 'deleteCheck'])->name('liability.deleteCheck');
 Route::delete('/liability/{id}', [LiabilityController::class, 'destroy'])->name('liability.destroy');
+
+// Activity Log (Settings): who created / changed / deleted what. Read only
+Route::get('/activity-log', [ActivityLogController::class, 'index'])->name('activityLog.index');
+Route::get('/activity-log/{id}', [ActivityLogController::class, 'show'])->whereNumber('id')->name('activityLog.show');
 
 // Company
 Route::get('/company/data', [CompanyController::class, 'getCompanyData'])->name('company.data');

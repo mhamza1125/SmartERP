@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class StockItem extends Model
 {
+    use Concerns\LogsChanges; // Activity Log (Settings > Activity Log)
+
     use HasFactory;
 
     protected $primaryKey = 'stock_item_id';

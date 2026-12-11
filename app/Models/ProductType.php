@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class ProductType extends Model
 {
+    use Concerns\LogsChanges; // Activity Log (Settings > Activity Log)
+
     use HasFactory;
 
     protected $primaryKey = 'product_type_id';
