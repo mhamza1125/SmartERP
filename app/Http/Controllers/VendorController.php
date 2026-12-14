@@ -56,7 +56,7 @@ class VendorController extends Controller
     public function contractor()
     {
         $this->authorize('contractors_access', Vendor::class);
-        $vendor = $this->vendorRepository->worker();
+        $vendor = $this->vendorRepository->contractorWithBalance();
 
         return view('contractor', [
             'vendor' => $vendor,
@@ -313,27 +313,7 @@ class VendorController extends Controller
      */
     private function getContractorWages($vendorId, $dfrom = null, $dto = null)
     {
-        $query = \DB::table('stocks')
-            ->join('stock_items', 'stocks.stock_id', '=', 'stock_items.stock_id')
-            ->join('product_types', 'product_types.product_type_id', '=', 'stock_items.product_type_id')
-            ->join('products', 'products.product_id', '=', 'product_types.product_id')
-            ->join('heads as shead', 'shead.head_id', '=', 'product_types.size_id')
-            ->join('heads as sthead', 'sthead.head_id', '=', 'stock_items.stage_id')
-            ->where('stocks.employee_id', $vendorId)
-            ->where('stocks.table_name', 'vendor')
-            ->where('stocks.stock_type', '1') // StockIN
-            ->where('stock_items.work_wages', '!=', '0')
-            ->select(
-                'stocks.stock_id',
-                'stocks.stock_no',
-                'stocks.stock_date as transaction_date',
-                'stocks.created_at',
-                'stock_items.quantity',
-                'stock_items.work_wages',
-                'products.article_no',
-                'shead.name as size_name',
-                'sthead.name as stage_name'
-            );
+        $query = $this->vendorRepository->contractorWageLines($vendorId);
 
         if (!empty($dfrom) && !empty($dto)) {
             $query->whereBetween('stocks.stock_date', [$dfrom, $dto]);
@@ -348,11 +328,7 @@ class VendorController extends Controller
             $firstWage = $wageGroup->first();
 
             foreach ($wageGroup as $wage) {
-                $workWages = explode('|', $wage->work_wages);
-                $itemWages = 0;
-                foreach ($workWages as $wageAmount) {
-                    $itemWages += round((float) $wageAmount * (float) $wage->quantity, 2);
-                }
+                $itemWages = $this->vendorRepository->wageAmount($wage);
                 $totalWages += $itemWages;
 
                 // Store individual wage details for modal display

@@ -73,11 +73,60 @@ class VendorRepository implements GlobalInterface
      */
     public function vendorWithBalance()
     {
-        $vendors = Vendor::select('vendors.*')
-            ->where('vendor_type', '0')
-            ->orderBy('vendors.created_at', 'desc')
-            ->get();
+        return $this->withBalance($this->vendor());
+    }
 
+    /**
+     * Contractors with the same balance as their ledger: as for vendors, plus the wages of the
+     * work received from them. Positive = payable to the contractor.
+     */
+    public function contractorWithBalance()
+    {
+        $wages = $this->contractorWageLines()->get()->groupBy('vendor_id')
+            ->map(fn ($lines) => $lines->sum(fn ($line) => $this->wageAmount($line)));
+
+        return $this->withBalance($this->worker())
+            ->each(fn ($contractor) => $contractor->balance += (float) ($wages[$contractor->vendor_id] ?? 0));
+    }
+
+    /** Received product lines a contractor earns wages on (contractor ledger and balance). */
+    public function contractorWageLines($vendorId = null): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('stocks')
+            ->join('stock_items', 'stocks.stock_id', '=', 'stock_items.stock_id')
+            ->join('product_types', 'product_types.product_type_id', '=', 'stock_items.product_type_id')
+            ->join('products', 'products.product_id', '=', 'product_types.product_id')
+            ->join('heads as shead', 'shead.head_id', '=', 'product_types.size_id')
+            ->join('heads as sthead', 'sthead.head_id', '=', 'stock_items.stage_id')
+            ->when($vendorId !== null, fn ($query) => $query->where('stocks.employee_id', $vendorId))
+            ->where('stocks.table_name', 'vendor')
+            ->where('stocks.stock_type', '1') // StockIN
+            ->where('stock_items.work_wages', '!=', '0')
+            ->select(
+                'stocks.employee_id as vendor_id',
+                'stocks.stock_id',
+                'stocks.stock_no',
+                'stocks.stock_date as transaction_date',
+                'stocks.created_at',
+                'stock_items.quantity',
+                'stock_items.work_wages',
+                'products.article_no',
+                'shead.name as size_name',
+                'sthead.name as stage_name'
+            );
+    }
+
+    /** Wages of one received line: each work's rate ("10|2.5") x quantity, rounded per work. */
+    public function wageAmount($line): float
+    {
+        return (float) array_sum(array_map(
+            fn ($rate) => round((float) $rate * (float) $line->quantity, 2),
+            explode('|', $line->work_wages)
+        ));
+    }
+
+    private function withBalance($vendors)
+    {
         $purchases = DB::table('purchases')
             ->join('purchase_items', 'purchase_items.purchase_id', '=', 'purchases.purchase_id')
             ->join('receive_materials', 'purchase_items.purchase_item_id', '=', 'receive_materials.purchase_item_id')
@@ -105,8 +154,6 @@ class VendorRepository implements GlobalInterface
             $vendor->balance = (float) ($purchases[$id] ?? 0)
                 - (float) ($purchaseReturns[$id] ?? 0)
                 + (float) ($transactions[$id] ?? 0);
-
-            $vendor->vtname = $vendor->vendor_type_id ? $this->getVendorTypeNames($vendor->vendor_type_id) : '';
         }
 
         return $vendors;

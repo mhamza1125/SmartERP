@@ -19,6 +19,7 @@
                     <th>Sr.</th>
                     <th>Contractor No</th>
                     <th>Name</th>
+                    <th>Balance</th>
                     <th>Action</th>
                   </tr>
                 </thead>
@@ -29,6 +30,7 @@
                       <td>{{$loop->index + 1}}</td>
                       <td>{{$item->vendor_no}}</td>
                       <td>{{$item->fname}}</td>
+                      <td>{{number_format($item->balance, 2)}}</td>
                       <td>
                         @if(auth()->user()->can('contractors_show', App\Models\Vendor::class))<a href="{{ route('vendor.show2', $item->vendor_id) }}" class="btn btn-info btn-sm">View</a>@endif
                         @can('contractors_edit', App\Models\Vendor::class)<a href="{{ route('vendor.edit2', $item->vendor_id) }}" class="btn btn-primary btn-sm">Edit</a>@endcan
@@ -44,6 +46,7 @@
                       <th>Sr.</th>
                       <th>Contractor No</th>
                       <th>Name</th>
+                      <th>Balance</th>
                       <th>Action</th>
                   </tr>
                 </tfoot>
