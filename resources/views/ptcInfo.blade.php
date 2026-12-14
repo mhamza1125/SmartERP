@@ -209,6 +209,9 @@
                           @if($issuance->is_ptc_master == 1)
                             <span class="badge badge-info">Initial</span>
                           @endif
+                          @if(isset($reworkByIssuance[$issuance->stock_id]))
+                            <span class="badge badge-warning" title="Pieces issued again for a stage they were already issued for">Re-Work {{ number_format((float) $reworkByIssuance[$issuance->stock_id], 2) }}</span>
+                          @endif
                         </td>
                         <td>@include('ptcStageMove', ['move' => $stageMoves[$issuance->stock_id] ?? null])</td>
                         <td class="text-nowrap">{{ formatDate($issuance->stock_date) }}</td>
@@ -281,7 +284,7 @@
                     @forelse($virtualStock as $vs)
                       <tr>
                         <td>{{ $vs->article_no }} - {{ $vs->product_name }} ({{ $vs->size_name }})</td>
-                        <td><span class="badge badge-primary">{{ $vs->stage_name ?? 'N/A' }}</span></td>
+                        <td><span class="badge {{ (int) $vs->stage_id === \App\Models\Stock::STAGE_REJECTED ? 'badge-danger' : 'badge-primary' }}">{{ $vs->stage_name ?? 'N/A' }}</span></td>
                         <td class="num">{{ number_format((float) $vs->received, 2) }}</td>
                         <td class="num">{{ number_format((float) $vs->transferred, 2) }}</td>
                         <td class="num">{{ number_format((float) $vs->released, 2) }}</td>
@@ -297,7 +300,7 @@
                             <div class="ptc-actions">
                               @if($isOpen && $canTransfer)
                                 @if(auth()->user()->can('edit', App\Models\Stock::class))<a href="{{ route('ptc.issue.form', ['id' => $ptc->stock_id, 'source' => 'ptc', 'stage' => $vs->stage_id]) }}" class="btn btn-sm btn-primary">
-                                  <i class="fas fa-arrow-right"></i> Transfer to Stage
+                                  @if((int) $vs->stage_id === \App\Models\Stock::STAGE_REJECTED)<i class="fas fa-undo"></i> Send for Re-Work @else<i class="fas fa-arrow-right"></i> Transfer to Stage @endif
                                 </a>@endif
                               @endif
                               @can('edit', App\Models\Stock::class)

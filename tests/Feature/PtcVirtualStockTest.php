@@ -319,6 +319,86 @@ class PtcVirtualStockTest extends TestCase
         $this->receive($ptcId, $i2, [$this->receiveProductRow(1, $otherHead)])->assertSessionHas('fails');
     }
 
+    /**
+     * Rejected pieces sent back for re-work: the printed card keeps QTY at the first-time quantity,
+     * shows the repeated pieces under Re-Work on every stage they go through again, and counts
+     * each passed piece once.
+     */
+    public function test_rejected_pieces_are_reworked_and_shown_on_the_card(): void
+    {
+        [$s1, $s2, $s3] = $this->stages;
+        $rejected = Stock::STAGE_REJECTED;
+        $repository = app(PtcStockRepository::class);
+        $generalBefore = $this->generalProductStock();
+        $ptcId = $this->createPtc($s1, [$this->productRow(100, $s1)]);
+        $card = fn () => $repository->stageCard(Stock::find($ptcId))->keyBy('head_id')
+            ->map(fn ($row) => [(float) $row->issued, (float) $row->rework, (float) $row->rejected, (float) $row->passed]);
+        $this->receive($ptcId, $ptcId, [$this->receiveProductRow(100, $s2)])->assertSessionHas('success');
+        $this->issue($ptcId, $s3, [$this->productRow(100, $s2, 'ptc')])->assertSessionHas('success');
+        $this->receive($ptcId, $this->latestIssuance($ptcId), [$this->receiveProductRow(90, $s3), $this->receiveProductRow(10, $rejected)])->assertSessionHas('success');
+        $this->assertSame([100.0, 0.0, 0.0, 100.0], $card()[$s2]);
+        $this->assertSame([100.0, 0.0, 10.0, 90.0], $card()[$s3]);
+
+        // The PTC page offers the re-work; the form lists Rejected and defaults to the stage rejected at
+        $this->get(route('ptc.show', $ptcId))->assertOk()->assertSee('Send for Re-Work');
+        $form = $this->get(route('ptc.issue.form', ['id' => $ptcId, 'source' => 'ptc', 'stage' => $rejected]))->assertOk()
+            ->assertSee('<option value="'.$rejected.'">Rejected</option>', false);
+        $this->assertSame($s3, (int) $form->viewData('defaultIssueFor'));
+
+        // Back to Stage 2 (not the stage it failed at), more than is rejected is refused
+        $this->issue($ptcId, $s2, [$this->productRow(11, $rejected, 'ptc')])->assertSessionHas('fails');
+        $this->issue($ptcId, $s2, [$this->productRow(10, $rejected, 'ptc')])->assertSessionHas('success');
+        $rework = $this->latestIssuance($ptcId);
+        $this->assertSame([100.0, 10.0, 0.0, 90.0], $card()[$s2], '10 pieces are being re-worked');
+        $this->assertVirtual($ptcId, [$rejected => 0, $s3 => 90]);
+        $this->receive($ptcId, $rework, [$this->receiveProductRow(10, $s2)])->assertSessionHas('success');
+        $this->issue($ptcId, $s3, [$this->productRow(10, $s2, 'ptc')])->assertSessionHas('success');
+        $second = $this->latestIssuance($ptcId);
+        $this->receive($ptcId, $second, [$this->receiveProductRow(10, $s3)])->assertSessionHas('success');
+
+        $this->assertSame([100.0, 10.0, 0.0, 100.0], $card()[$s2]);
+        $this->assertSame([100.0, 10.0, 10.0, 100.0], $card()[$s3]);
+        $this->assertSame([$rework => 10.0, $second => 10.0], $repository->pieceFlow($ptcId, $repository->productStages($ptcId))->reworkByIssuance());
+        $this->get(route('ptc.show', $ptcId))->assertOk()->assertSee('Re-Work 10.00');
+        $this->get(route('ptc.print', $ptcId))->assertOk();
+
+        // Good pieces sent back, some rejected a second time, and released stock keeps its result
+        $this->issue($ptcId, $s3, [$this->productRow(5, $s3, 'ptc')])->assertSessionHas('success');
+        $this->receive($ptcId, $this->latestIssuance($ptcId), [$this->receiveProductRow(3, $s3), $this->receiveProductRow(2, $rejected)])->assertSessionHas('success');
+        $this->assertSame([100.0, 15.0, 12.0, 98.0], $card()[$s3]);
+        $this->release($ptcId, $s3, 98)->assertSessionHas('success');
+        $this->release($ptcId, $rejected, 2)->assertSessionHas('success');
+        $this->assertSame([100.0, 15.0, 12.0, 98.0], $card()[$s3]);
+        $this->assertGeneralDelta($generalBefore, ["{$this->pt}_{$s1}" => -100, "{$this->pt}_{$s3}" => 98, "{$this->pt}_{$rejected}" => 2]);
+    }
+
+    /** Only part of the rejected pieces re-worked: the fresh pieces stay first-time work. */
+    public function test_partial_rework_does_not_mark_fresh_pieces(): void
+    {
+        [$s1, $s2, $s3] = $this->stages;
+        $rejected = Stock::STAGE_REJECTED;
+        $ptcId = $this->createPtc($s1, [$this->productRow(100, $s1)]);
+        $this->receive($ptcId, $ptcId, [$this->receiveProductRow(80, $s2), $this->receiveProductRow(20, $rejected)])->assertSessionHas('success');
+        $this->issue($ptcId, $s2, [$this->productRow(5, $rejected, 'ptc')])->assertSessionHas('success');
+        $this->receive($ptcId, $this->latestIssuance($ptcId), [$this->receiveProductRow(5, $s2)])->assertSessionHas('success');
+        $this->issue($ptcId, $s3, [$this->productRow(85, $s2, 'ptc')])->assertSessionHas('success');
+
+        $card = app(PtcStockRepository::class)->stageCard(Stock::find($ptcId))->keyBy('head_id');
+        $this->assertSame([100.0, 5.0, 20.0, 85.0], [(float) $card[$s2]->issued, (float) $card[$s2]->rework, (float) $card[$s2]->rejected, (float) $card[$s2]->passed]);
+        $this->assertSame([85.0, null], [(float) $card[$s3]->issued, $card[$s3]->rework], 'these pieces reach Stage 3 for the first time');
+    }
+
+    /** Old PTCs: the initial issuance may be for a stage before its stock's stage; it is still first-time work. */
+    public function test_initial_issuance_is_never_rework(): void
+    {
+        [$s1, $s2] = $this->stages;
+        $ptcId = $this->createPtc($s1, [$this->productRow(10, $s2)]);
+        DB::table('stocks')->where('stock_id', $ptcId)->update(['issue_for' => $s1, 'start_stage_id' => null]);
+
+        $row = app(PtcStockRepository::class)->stageCard(Stock::find($ptcId))->firstWhere('head_id', $s1);
+        $this->assertSame([10.0, null], [(float) $row->issued, $row->rework]);
+    }
+
     /** Stage ids of a movement's from/to endpoints, resolved by name. */
     /**
      * A component's stock sits at the component's own stage, which the PTC product does not

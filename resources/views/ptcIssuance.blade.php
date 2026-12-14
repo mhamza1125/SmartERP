@@ -73,7 +73,9 @@
                       @endforeach
                     </select>
                     <small class="form-text text-muted">
-                      @if(!$fromInSequence)
+                      @if($fromStageId == \App\Models\Stock::STAGE_REJECTED)
+                        Re-work: defaults to the stage the pieces were rejected at; pick an earlier stage to send them further back.
+                      @elseif(!$fromInSequence)
                         Defaults to the PTC's current stage.
                       @elseif($defaultIssueFor == $fromStageId)
                         {{ $fromStageName }} is the PTC's end stage, so it stays selected.
@@ -231,6 +233,10 @@
                       @foreach($stages as $stage)
                         <option value="{{ $stage->head_id }}">{{ $stage->name }}</option>
                       @endforeach
+                      {{-- Rejected pieces can be issued again, for re-work --}}
+                      @unless($stages->contains('head_id', \App\Models\Stock::STAGE_REJECTED))
+                        <option value="{{ \App\Models\Stock::STAGE_REJECTED }}">Rejected</option>
+                      @endunless
                     </select>
                   </div>
                 </div>

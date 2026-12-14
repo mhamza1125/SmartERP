@@ -6,6 +6,7 @@ use App\Exceptions\PtcStockException;
 use App\Exceptions\StockBatchException;
 use App\Models\Stock;
 use App\Models\StockItem;
+use App\Support\PtcPieceFlow;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -488,8 +489,9 @@ class PtcStockRepository implements GlobalInterface
      * activity come back with empty values so the row prints blank.
      *
      * Each row: name, status (see stageSummary), started (first issuance date for the
-     * stage), issued (product issued), received, rejected (received into Rejection),
-     * passed (received - rejected), completed (last receipt date once the stage is fully
+     * stage), issued (product issued for the first time), rework (product issued again for a
+     * stage it was already at, see pieceFlow), received, rejected (received into Rejection, every
+     * time), passed (pieces that passed the stage, each counted once), completed (last receipt date once the stage is fully
      * received), workers (who the stage was issued to), refs (its issuance and receipt
      * references, e.g. "I002, R1-I002", numbered as on the PTC page).
      */
@@ -531,30 +533,81 @@ class PtcStockRepository implements GlobalInterface
 
         $issueFor = $issuances->pluck('issue_for', 'stock_id');
         $refs = $this->references($ptc->stock_id);
+        $flow = $this->pieceFlow($ptc->stock_id, $stages);
 
-        return $stages->map(function ($stage) use ($summary, $issuances, $receipts, $rejected, $issueFor, $refs) {
+        return $stages->map(function ($stage, $index) use ($summary, $issuances, $receipts, $rejected, $issueFor, $refs, $flow) {
             $row = $summary->get($stage->head_id);
             $stageIssuances = $issuances->where('issue_for', $stage->head_id);
             $stageReceipts = $receipts->filter(fn ($receipt) => ($issueFor[$receipt->issue_id] ?? null) == $stage->head_id);
             $rejectedQty = $stageReceipts->sum(fn ($receipt) => (float) ($rejected[$receipt->stock_id] ?? 0));
             $received = (float) ($row->received ?? 0);
             $hasActivity = $stageIssuances->isNotEmpty();
+            $rework = $flow->reworkAt($index);
+            $firstTime = $this->round(($row->issued ?? 0) - $rework);
 
             return (object) [
                 'head_id' => $stage->head_id,
                 'name' => $stage->name,
                 'status' => $row->status ?? 'outside',
                 'started' => $hasActivity ? $stageIssuances->min('stock_date') : null,
-                'issued' => $hasActivity && ($row->issued ?? 0) > 0 ? $row->issued : null,
+                'issued' => $hasActivity && $firstTime > 0 ? $firstTime : null,
+                'rework' => $rework > 0 ? $rework : null,
                 'received' => $stageReceipts->isNotEmpty() ? $this->round($received) : null,
                 'rejected' => $rejectedQty > 0 ? $this->round($rejectedQty) : null,
-                'passed' => $stageReceipts->isNotEmpty() ? $this->round($received - $rejectedQty) : null,
+                'passed' => $stageReceipts->isNotEmpty() ? $flow->passedAt($index) : null,
                 'completed' => ($row->status ?? null) === 'completed' ? $stageReceipts->max('stock_date') : null,
                 'workers' => $stageIssuances->pluck('worker')->filter()->unique()->implode(', ') ?: null,
                 'refs' => $stageIssuances->pluck('stock_id')->merge($stageReceipts->pluck('stock_id'))
                     ->sort()->map(fn ($stockId) => $refs[$stockId] ?? null)->filter()->implode(', ') ?: null,
             ];
         });
+    }
+
+    /**
+     * The PTC's product pieces followed through its issuances, receipts and releases: which work
+     * was re-work and how many pieces passed each stage (positions in $stages).
+     */
+    public function pieceFlow($ptcId, Collection $stages): PtcPieceFlow
+    {
+        $position = $stages->values()->pluck('head_id')->map(fn ($id) => (int) $id)->flip();
+        $lines = DB::table('stocks')
+            ->leftJoin('stock_items', function ($join) {
+                $join->on('stock_items.stock_id', '=', 'stocks.stock_id')
+                    ->where('stock_items.material_id', 0)
+                    ->whereRaw('COALESCE(stock_items.component_product_type_id, 0) = 0');
+            })
+            ->where(fn ($q) => $q->where('stocks.ptc_id', $ptcId)
+                ->orWhere(fn ($q) => $q->where('stocks.stock_id', $ptcId)->where('stocks.is_ptc_master', 1)))
+            ->orderBy('stocks.stock_id')
+            ->orderBy('stock_items.stock_item_id')
+            ->get(['stocks.stock_id', 'stocks.stock_type', 'stocks.stock_status', 'stocks.is_ptc_master', 'stocks.issue_id', 'stocks.issue_for',
+                'stock_items.product_type_id', 'stock_items.stage_id', 'stock_items.rejected_stage_id', 'stock_items.ptc_virtual', 'stock_items.quantity']);
+
+        $flow = new PtcPieceFlow;
+        foreach ($lines as $line) {
+            $place = $line->product_type_id.'_'.$line->stage_id;
+            $isRejected = (int) $line->stage_id === Stock::STAGE_REJECTED;
+            $quantity = (float) $line->quantity;
+
+            if ($line->is_ptc_master || (int) $line->stock_type === 2) {
+                $target = $position[(int) $line->issue_for] ?? null;
+                if ($target === null) {
+                    continue;
+                }
+                // The initial issuance starts the work: good stock on it is never re-work
+                $stage = $line->is_ptc_master ? null : ($position[(int) $line->stage_id] ?? null);
+                $quantity > 0
+                    ? $flow->issue((int) $line->stock_id, $target, $place, (bool) $line->ptc_virtual, $quantity,
+                        $stage, $isRejected, $position[(int) $line->rejected_stage_id] ?? null)
+                    : $flow->issueMaterials((int) $line->stock_id, $target);
+            } elseif ($quantity > 0) {
+                $line->stock_status == Stock::STATUS_PTC_RELEASED
+                    ? $flow->release($place, $quantity)
+                    : $flow->receive((int) $line->issue_id, $place, $quantity, $isRejected);
+            }
+        }
+
+        return $flow;
     }
 
     /**
@@ -656,11 +709,20 @@ class PtcStockRepository implements GlobalInterface
      *
      * Used for the default "Issue For" of a new issuance, and for the default stage
      * product is received into: work issued for Stage N comes back as Stage N+1.
+     * Rejected pieces go back to the stage they were rejected at (re-work).
      */
     public function nextStageId(Stock $ptc, Collection $stages, $fromStageId = null)
     {
         $stages = $stages->values();
         $fromStageId = $fromStageId ?: $ptc->current_stage_id;
+
+        if ((int) $fromStageId === Stock::STAGE_REJECTED) {
+            $rejectedAt = collect(app(RejectionRepository::class)->ptcBuckets((int) $ptc->stock_id)[$this->ptcProductTypeId($ptc->stock_id)] ?? [])
+                ->filter(fn ($quantity) => $quantity > self::EPSILON)->keys();
+
+            return optional($this->issueStages($ptc, $stages)->last(fn ($stage) => $rejectedAt->contains((int) $stage->head_id)))->head_id
+                ?? $ptc->current_stage_id;
+        }
 
         $fromIndex = $stages->search(fn ($stage) => $stage->head_id == $fromStageId);
         if ($fromIndex === false) {

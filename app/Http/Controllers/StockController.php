@@ -1609,6 +1609,7 @@ class StockController extends Controller
             'stageMoves' => $this->ptcStockRepository->movementStages($id),
             'balances' => $balances,
             'stageSummary' => $stageSummary,
+            'reworkByIssuance' => $this->ptcStockRepository->pieceFlow($id, $stages)->reworkByIssuance(),
             'virtualStock' => $virtualStock,
             'consumption' => $consumption,
             'ptc' => $ptc,

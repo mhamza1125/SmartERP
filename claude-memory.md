@@ -157,6 +157,11 @@ Additional domain-specific methods are added per repository beyond these five.
 - PTC page lists issuances newest first by sequence (stock_id desc), not by date
 - Gate pass print (2026-11-11): `ptc.movement.print` (`/ptc/{id}/movement/{movementId}/print`, `print/ptc-movement.blade.php`) prints one issuance (Outward), receipt (Inward) or release (Release Note) with signature lines; linked from the View/Items modal footer and each receipt card in the Receivings modal. Data via `PtcStockRepository::movementRecord()` / `movementItems()` (resolves work_logs ids to names)
 
+### PTC Re-Work (2026-12-14)
+- Rejected pieces held by a PTC can be issued again ("Send for Re-Work" on the Rejected row of PTC Stock = the issue form with Rejected as Product Stage); Issue For defaults to the stage they were rejected at (`nextStageId()`), any earlier work stage may be picked. No column stores re-work: it is derived
+- `PtcStockRepository::pieceFlow()` + `App\Support\PtcPieceFlow` replay the PTC's documents in stock_id order: a piece is re-worked at a stage when it is issued for a stage it was already issued for, so a piece sent from Stage 3 back to 2 counts as Re-Work at 2 and again at 3 (user-approved). Mixed stock: the pieces that repeat the stage are taken first
+- Printed card (`stageCard`): QTY = first-time pieces, Re-Work = repeated pieces, Rej = every rejection, Pass QTY = pieces that passed, each once. Stage Progress on the PTC page still shows the gross issued / received
+
 ### Batch-Tracked Product Stock (2026-10-14)
 - `stock_batches`: one lot of one product type. `source_type` is one of ptc | purchase | issuance | opening | split | legacy, with `source_id`. `order_id` = reserved for that order; NULL = free.
 - Batch numbers:
@@ -380,6 +385,7 @@ When receiving purchase items, the **approved qty** (not ordered/delivered qty) 
 
 ## Vendor balance (2026-11-21)
 - /vendor Balance = the ledger's (vendor.detail): received purchases (approved qty x price, D1 2026-11-25) - purchase returns + SUM(debit - credit) of all vendor / contractor transactions of the vendor (`VendorRepository::vendorWithBalance`). It used to add credits and drop wages / contractor rows
+- /contractor Balance (2026-12-14) = the contractor ledger's: same formula + wages of received work (`VendorRepository::contractorWithBalance`; `contractorWageLines()` + `wageAmount()` are shared with the ledger, never copy them)
 
 ## Deletion (2026-11-15)
 - Every module deletes through one flow: `GET {module}/{id}/delete-check` (JSON) -> confirmation dialog -> `DELETE {module}/{id}` with `confirmed=1`. Routes are named `{module}.deleteCheck` / `{module}.destroy` (stock documents: `stock.deleteCheck` / `stock.destroy` on `/stock-record/{id}`; users / roles: `user.*`, `role.*`; payroll by month; work hours: `work.destroy` `/work/{time|holiday}/{id}`)

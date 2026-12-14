@@ -116,7 +116,7 @@
                     </td>
                     <td class="text-center">{{ $stageRow->started ? formatDate($stageRow->started) : '' }}</td>
                     <td class="num">{{ $stageRow->issued !== null ? number_format((float) $stageRow->issued, 2) : '' }}</td>
-                    <td></td>
+                    <td class="num">{{ $stageRow->rework !== null ? number_format((float) $stageRow->rework, 2) : '' }}</td>
                     <td class="num">{{ $stageRow->rejected !== null ? number_format((float) $stageRow->rejected, 2) : '' }}</td>
                     <td class="num">{{ $stageRow->passed !== null ? number_format((float) $stageRow->passed, 2) : '' }}</td>
                     <td class="text-center">{{ $stageRow->completed ? formatDate($stageRow->completed) : '' }}</td>
