@@ -901,6 +901,18 @@ class StockBatchRepository implements GlobalInterface
     /**
      * A free batch, or one reserved for one of $orderIds.
      */
+    /**
+     * Order the stock released from a PTC is reserved for (its batch's order): the job no,
+     * or NULL when the released stock is free for any order.
+     */
+    public function ptcReleaseOrder($ptcId): ?string
+    {
+        $batch = StockBatch::where('source_type', StockBatch::SOURCE_PTC)->where('source_id', $ptcId)->orderBy('batch_id')->first();
+        $orderId = $batch ? $batch->order_id : Stock::where('stock_id', $ptcId)->value('order_id');
+
+        return $orderId ? (DB::table('orders')->where('order_id', $orderId)->value('job_no') ?: 'Order #'.$orderId) : null;
+    }
+
     private function allowed(object $batch, array $orderIds): bool
     {
         return $batch->order_id === null || in_array((int) $batch->order_id, $orderIds, true);

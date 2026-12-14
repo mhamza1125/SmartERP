@@ -21,7 +21,7 @@ class Stock extends Model
     const STATUS_MACHINE_MATERIAL = 4;
     const STATUS_MATERIAL_PROCESSING = 5;
     const STATUS_PTC_IN_PROGRESS = 6;
-    const STATUS_PTC_COMPLETED = 7; // PTC finished: its end stage was fully received
+    const STATUS_PTC_COMPLETED = 7; // PTC finished: its end stage was fully received, or it was moved there by hand
     const STATUS_PTC_RELEASED = 8;  // PTC virtual stock released to general stock
     const STATUS_PTC_CLOSED = 9;    // PTC stopped before its end stage (closed early)
     const STATUS_ADJUSTMENT = 10;   // Stock adjustment (increase = stock_type 1, decrease = 2)

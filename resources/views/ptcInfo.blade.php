@@ -9,13 +9,28 @@
             <h4>Process Travel Card Details</h4>
             <div class="card-header-action">
               @if($ptc->stock_status == 6 && auth()->user()->can('edit', App\Models\Stock::class))
+                @php
+                  // Complete at the end stage (received there, or moved there by hand), otherwise close early
+                  $canComplete = $stageSummary['can_complete'];
+                  $unworked = $stageSummary['unworked'];
+                  $endStageName = $stageSummary['end_stage']->name ?? 'the end stage';
+                  $finishBlocked = $finishBlockers['outstanding']->isNotEmpty() || $finishBlockers['virtual']->isNotEmpty();
+                @endphp
+                @if($canComplete && !$finishBlocked)
+                  <form action="{{ route('ptc.close', $ptc->stock_id) }}" method="POST" class="d-inline mr-2"
+                    onsubmit="return confirm(@js('Complete this PTC?' . ($unworked ? ' No work was recorded for: ' . implode(', ', $unworked) . '.' : '') . ' Nothing is moved in stock.'));">
+                    @csrf
+                    <button type="submit" class="btn btn-success"><i class="fas fa-check-circle"></i> Complete PTC</button>
+                  </form>
+                @endif
+                @if(!$isFinalStage || !$canComplete || $unworked || $finishBlocked)
                 <div class="dropdown d-inline mr-2">
                   <button class="btn btn-success dropdown-toggle" type="button" data-toggle="dropdown">
                     <i class="fas fa-tasks"></i> Actions
                   </button>
                   <div class="dropdown-menu dropdown-menu-right">
                     @if(!$isFinalStage)
-                      <form action="{{ route('ptc.next.stage', $ptc->stock_id) }}" method="POST" class="d-inline" onsubmit="return confirm('Move PTC to next stage?');">
+                      <form action="{{ route('ptc.next.stage', $ptc->stock_id) }}" method="POST" class="d-inline" onsubmit="return confirm('Move PTC to next stage? Only the current stage changes; no work or quantity is recorded.');">
                         @csrf
                         <button type="submit" class="dropdown-item">
                           <i class="fas fa-step-forward text-warning"></i> Move to Next Stage
@@ -23,40 +38,33 @@
                       </form>
                       <div class="dropdown-divider"></div>
                     @endif
-                    @php
-                      // Complete when the end stage is fully received, otherwise close early
-                      $canComplete = $stageSummary['can_complete'];
-                      $endStageName = $stageSummary['end_stage']->name ?? 'the end stage';
-                      $finishBlocked = $finishBlockers['outstanding']->isNotEmpty() || $finishBlockers['virtual']->isNotEmpty();
-                    @endphp
-                    <form action="{{ route('ptc.close', $ptc->stock_id) }}" method="POST" class="d-inline"
-                      onsubmit="return confirm(@js($canComplete
-                        ? 'Complete this PTC? ' . $endStageName . ' is fully received. Nothing is moved in stock.'
-                        : 'Close this PTC early? Production has not finished ' . $endStageName . '. Stages keep their actual status; nothing is moved in stock.'));">
-                      @csrf
-                      <button type="submit" class="dropdown-item" {{ $finishBlocked ? 'disabled' : '' }}>
-                        @if($canComplete)
-                          <i class="fas fa-check-circle text-success"></i> Complete PTC
-                        @else
+                    @if(!$canComplete || $unworked)
+                      <form action="{{ route('ptc.close', $ptc->stock_id) }}" method="POST" class="d-inline"
+                        onsubmit="return confirm(@js('Close this PTC early?' . ($unworked ? ' No work was recorded for: ' . implode(', ', $unworked) . '.' : '') . ' Stages keep their actual status; nothing is moved in stock.'));">
+                        @csrf
+                        <input type="hidden" name="early" value="1">
+                        <button type="submit" class="dropdown-item" {{ $finishBlocked ? 'disabled' : '' }}>
                           <i class="fas fa-stop-circle text-danger"></i> Close PTC (stop early)
-                        @endif
-                      </button>
-                    </form>
+                        </button>
+                      </form>
+                    @endif
                     @if($finishBlocked)
                       <span class="dropdown-item-text small text-muted" style="max-width: 280px; white-space: normal;">
+                        To finish this PTC,
                         @if($finishBlockers['outstanding']->isNotEmpty())
-                          Receive the outstanding product first.
+                          receive the outstanding product first.
                         @else
-                          Transfer or release the remaining PTC stock first.
+                          transfer or release the remaining PTC stock first.
                         @endif
                       </span>
                     @elseif(!$canComplete)
                       <span class="dropdown-item-text small text-muted" style="max-width: 280px; white-space: normal;">
-                        Complete PTC becomes available once {{ $endStageName }} is fully received.
+                        Complete PTC becomes available at the end stage, {{ $endStageName }}.
                       </span>
                     @endif
                   </div>
                 </div>
+                @endif
               @endif
               <div class="dropdown d-inline mr-2">
                 <button class="btn btn-info dropdown-toggle" type="button" data-toggle="dropdown">
@@ -101,6 +109,9 @@
                 <span class="ptc-fact-label">Status</span>
                 @if($isOpen)
                   <span class="badge badge-warning">In Progress</span>
+                  @if($stageSummary['can_complete'] && $finishBlockers['outstanding']->isEmpty() && $finishBlockers['virtual']->isEmpty())
+                    <small class="text-success d-block">All received and released: ready to complete</small>
+                  @endif
                 @elseif($ptc->stock_status == \App\Models\Stock::STATUS_PTC_COMPLETED)
                   <span class="badge badge-success">Completed</span>
                 @elseif($ptc->stock_status == \App\Models\Stock::STATUS_PTC_CLOSED)
@@ -643,7 +654,16 @@
             <div class="form-group">
               <label>Quantity to Release <span class="text-danger">*</span></label>
               <input type="number" class="form-control" name="quantity" min="0.01" max="{{ $vs->available }}" step="0.01" required>
-              <small class="form-text text-muted">Only the released quantity becomes available in general stock (and to other PTCs). The rest stays in this PTC.</small>
+              <small class="form-text text-muted">
+                @if((int) $vs->stage_id === \App\Models\Stock::STAGE_REJECTED)
+                  Goes to the Stock page as Rejection, not usable stock{{ $releaseOrder ? ', reserved for order ' . $releaseOrder : '' }}.
+                @elseif($releaseOrder)
+                  Goes to the Stock page <strong>reserved for order {{ $releaseOrder }}</strong>. Other orders and PTCs cannot use it unless you free its batch on the Batches page.
+                @else
+                  Goes to the Stock page as <strong>free stock</strong>: any order or PTC can use it.
+                @endif
+                It keeps this PTC's batch number, so it can be traced back here. What you do not release stays in this PTC.
+              </small>
             </div>
             <div class="form-group">
               <label>Date <span class="text-danger">*</span></label>

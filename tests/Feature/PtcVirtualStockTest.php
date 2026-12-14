@@ -6,6 +6,7 @@ use App\Models\Stock;
 use App\Models\StockItem;
 use App\Models\User;
 use App\Repositories\PtcStockRepository;
+use App\Repositories\StockBatchRepository;
 use App\Repositories\StockItemRepository;
 use App\Repositories\StockRepository;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -270,6 +271,51 @@ class PtcVirtualStockTest extends TestCase
         $this->get(route('ptc.show', $ptcId))->assertSee('Completed');
         $summary = $this->stageSummary(Stock::find($ptcId));
         $this->assertSame(['start', 'completed', 'outside'], array_column($summary['stages'], 'status'));
+    }
+
+    /** A PTC moved to its end stage by hand can be completed, or still closed early by choice. */
+    public function test_ptc_moved_to_its_end_stage_can_be_completed(): void
+    {
+        [$s1, $s2] = $this->stages;
+        foreach ([[[], Stock::STATUS_PTC_COMPLETED], [['early' => 1], Stock::STATUS_PTC_CLOSED]] as [$data, $status]) {
+            $ptcId = $this->createPtc($s1, [$this->productRow(10, $s1)]);
+            $this->receive($ptcId, $ptcId, [$this->receiveProductRow(10, $s2)])->assertSessionHas('success');
+            $this->release($ptcId, $s2, 10)->assertSessionHas('success');
+            $this->get(route('ptc.show', $ptcId))->assertOk()->assertDontSee('ready to complete')->assertSee('Close PTC (stop early)');
+
+            $this->post(route('ptc.next.stage', $ptcId))->assertSessionHas('success');
+            $this->get(route('ptc.show', $ptcId))->assertOk()->assertSee('ready to complete')
+                ->assertSee('Complete PTC')->assertSee('Close PTC (stop early)');
+            $this->post(route('ptc.close', $ptcId), $data)->assertSessionHas('success');
+            $this->assertSame($status, (int) Stock::find($ptcId)->stock_status);
+            $this->assertSame('not_started', $this->stageSummary(Stock::find($ptcId))['stages'][2]->status, 'no work is made up');
+        }
+
+        // Nothing received yet: being at the end stage is not enough
+        $ptcId = $this->createPtc($s1, [$this->materialRow(1)], $s2);
+        $this->assertFalse($this->stageSummary(Stock::find($ptcId))['can_complete']);
+    }
+
+    /** Released stock is free without an order, reserved for the order with one; the form says which. */
+    public function test_released_stock_follows_the_ptc_order(): void
+    {
+        [$s1, $s2] = $this->stages;
+        $orders = DB::table('orders')->orderBy('order_id')->limit(2)->get(['order_id', 'job_no']);
+        $usable = fn ($orderId) => (float) (app(StockBatchRepository::class)->allowedStock($orderId)
+            ->first(fn ($row) => $row->product_type_id == $this->pt && $row->stage_id == $s2)->stockIn ?? 0);
+
+        foreach ([0, $orders[0]->order_id] as $orderId) {
+            $ptcId = $this->createPtc($s1, [$this->productRow(10, $s1)]);
+            Stock::find($ptcId)->update(['order_id' => $orderId]);
+            $this->receive($ptcId, $ptcId, [$this->receiveProductRow(10, $s2)])->assertSessionHas('success');
+            $this->get(route('ptc.show', $ptcId))->assertOk()
+                ->assertSee($orderId ? 'reserved for order '.$orders[0]->job_no : 'free stock');
+
+            $before = [$usable($orders[0]->order_id), $usable($orders[1]->order_id)];
+            $this->release($ptcId, $s2, 10)->assertSessionHas('success');
+            $this->assertEqualsWithDelta($before[0] + 10, $usable($orders[0]->order_id), 0.001);
+            $this->assertEqualsWithDelta($before[1] + ($orderId ? 0 : 10), $usable($orders[1]->order_id), 0.001);
+        }
     }
 
     public function test_references_stage_moves_and_current_stage(): void

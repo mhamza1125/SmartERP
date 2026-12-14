@@ -1609,6 +1609,7 @@ class StockController extends Controller
             'stageMoves' => $this->ptcStockRepository->movementStages($id),
             'balances' => $balances,
             'stageSummary' => $stageSummary,
+            'releaseOrder' => $this->stockBatchRepository->ptcReleaseOrder($id),
             'reworkByIssuance' => $this->ptcStockRepository->pieceFlow($id, $stages)->reworkByIssuance(),
             'virtualStock' => $virtualStock,
             'consumption' => $consumption,
@@ -2606,8 +2607,8 @@ class StockController extends Controller
     }
 
     /**
-     * Finish PTC: Completed when its end stage is fully received, otherwise Closed
-     * early. Only the PTC status changes: the current stage is kept, stages keep
+     * Finish PTC: Completed at its end stage (see PtcStockRepository::finish), otherwise, or
+     * when the user chose it (early), Closed early. Only the PTC status changes: the current stage is kept, stages keep
      * their actual status and no stock movement is created. Blocked while product
      * is still outstanding with workers or PTC stock has not been transferred/released.
      */
@@ -2616,7 +2617,7 @@ class StockController extends Controller
         $this->authorize('edit', Stock::class);
 
         try {
-            $status = $this->ptcStockRepository->finish($id);
+            $status = $this->ptcStockRepository->finish($id, $request->boolean('early'));
         } catch (PtcStockException $e) {
             return redirect()->route('ptc.show', $id)->with('fails', $e->getMessage());
         }

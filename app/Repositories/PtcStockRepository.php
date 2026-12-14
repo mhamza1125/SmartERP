@@ -671,13 +671,18 @@ class PtcStockRepository implements GlobalInterface
         }
 
         $endStage = collect($summary)->firstWhere('is_end', true);
+        // Moved to the end stage with "Move to Next Stage": finished there without recorded work
+        $movedToEnd = $endStage && $endedAt && $endStage->status === 'not_started' && $ptc->current_stage_id == $endStageId;
 
         return [
             'stages' => $summary,
             'ended_at' => $endedAt,
             'end_stage' => $endStage,
-            // The PTC is complete once everything issued for its end stage is received back
-            'can_complete' => $endStage && $endStage->status === 'completed',
+            // The PTC is complete once everything issued for its end stage is received back, or
+            // once it was moved to its end stage by hand after some output was received
+            'can_complete' => $endStage && ($endStage->status === 'completed' || $movedToEnd),
+            // Stages of this PTC without any recorded work
+            'unworked' => collect($summary)->where('status', 'not_started')->pluck('name')->values()->all(),
         ];
     }
 
@@ -1130,16 +1135,18 @@ class PtcStockRepository implements GlobalInterface
 
     /**
      * Finish a PTC. The outcome follows the facts: Completed when its end stage has
-     * been fully received, otherwise Closed early (production stopped before the end
-     * stage). Only the PTC status changes - stages keep their actual status and no
+     * been fully received or the PTC was moved there by hand (stageSummary can_complete),
+     * otherwise Closed early (production stopped before the end stage). Only the PTC status changes - stages keep their actual status and no
      * stock movement is created. Blocked while product is still with workers or PTC
      * stock has not been transferred/released.
      *
+     * @param  bool  $early  the user chose Close Early although the PTC is at its end stage
+     *                       (only while some of its stages have no recorded work)
      * @return int the resulting status (STATUS_PTC_COMPLETED or STATUS_PTC_CLOSED)
      */
-    public function finish($ptcId): int
+    public function finish($ptcId, bool $early = false): int
     {
-        return DB::transaction(function () use ($ptcId) {
+        return DB::transaction(function () use ($ptcId, $early) {
             $ptc = $this->lockOpenPtc($ptcId);
 
             $blockers = $this->closeBlockers($ptcId);
@@ -1153,7 +1160,8 @@ class PtcStockRepository implements GlobalInterface
             }
 
             $summary = $this->stageSummary($ptc, $this->productStages($ptcId));
-            $status = $summary['can_complete'] ? Stock::STATUS_PTC_COMPLETED : Stock::STATUS_PTC_CLOSED;
+            $closeEarly = ! $summary['can_complete'] || ($early && $summary['unworked']);
+            $status = ! $closeEarly ? Stock::STATUS_PTC_COMPLETED : Stock::STATUS_PTC_CLOSED;
 
             $ptc->update(['stock_status' => $status, 'next_stage_id' => null]);
 
