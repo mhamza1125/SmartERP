@@ -3,25 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\DataResetRequest;
-use App\Models\Settings;
 use App\Support\TransactionalDataReset;
 use Illuminate\Support\Facades\Log;
 
 /**
- * TEMPORARY one-time cleanup: Settings > Reset Test Data. Admin only (is_admin route middleware +
- * SettingsPolicy::resetData, which only the Admin role passes). Remove after the cleanup is done.
+ * TEMPORARY one-time cleanup: Settings > Reset Test Data. Only the one main admin account
+ * (User::isSuperAdmin, config app.super_admin_user_id): super_admin middleware on the routes and
+ * here, plus the reset-test-data gate. Remove after the cleanup is done.
  */
 class DataResetController extends Controller
 {
     public function __construct(private TransactionalDataReset $reset)
     {
-        $this->middleware(['auth', 'is_admin']);
+        $this->middleware(['auth', 'super_admin']);
     }
 
     /** Confirmation screen with the dry-run preview (nothing is changed here). */
     public function index()
     {
-        $this->authorize('resetData', Settings::class);
+        $this->authorize('reset-test-data');
 
         return view('dataReset', [
             'preview' => $this->reset->preview(),
@@ -32,7 +32,7 @@ class DataResetController extends Controller
 
     public function run(DataResetRequest $request)
     {
-        $this->authorize('resetData', Settings::class);
+        $this->authorize('reset-test-data');
         $data = $request->validated();
 
         try {

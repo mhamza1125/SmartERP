@@ -19,6 +19,12 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     /*
+    | The one main admin account (users.id) that sees Settings > Reset Test Data. Not a role
+    | permission: no other user, Admin role or not, gets it (user decision 2026-12-15).
+    */
+    'super_admin_user_id' => (int) env('SUPER_ADMIN_USER_ID', 1),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------

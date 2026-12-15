@@ -34,7 +34,9 @@ final class PermissionCatalog
             'customers' => ['Customers', 'Customer records. The customer ledger also needs Transactions: View'],
         ],
         'Production & Stock' => [
-            'issuances' => ['PTC & Issuances', 'PTCs (issue, receive, release, close), issuances and their receivings, machine material issuance, general issuance and its returns, issuance groups'],
+            'issuances' => ['PTC & Issuances', 'PTCs (issue, receive, release, close), issuances and their receivings, issuance groups'],
+            'machine_issuances' => ['Machine Material Issuance', 'Material issued to machines (Production > Material Issuance)'],
+            'general_issuances' => ['General Issuance', 'Material issued for any purpose without a PTC or product, and the material received back (Production > General Issuance)'],
             'stocks' => ['Inventory Stock', 'Product / material / machine stock pages and stock batches (Edit = reserve or split batches)'],
             'stock_adjustments' => ['Stock Adjustments', 'Increase / decrease material or product stock (any stage, including rejection). No edit: delete and enter again'],
             'machines' => ['Machines', 'Machine records'],

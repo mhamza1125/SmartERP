@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\Order;
 use App\Models\Delivery;
 use App\Models\Purchase;
+use App\Models\MachineIssuance;
 use App\Models\Stock;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
@@ -397,7 +398,7 @@ class StockController extends Controller
 
     public function issue2()
     {
-        $this->authorize('access', Stock::class);
+        $this->authorize('access', MachineIssuance::class);
         // All Issuance
         $issue = $this->stockRepository->issueMaterial();
 
@@ -458,7 +459,7 @@ class StockController extends Controller
 
     public function create2()
     {
-        $this->authorize('create', Stock::class);
+        $this->authorize('create', MachineIssuance::class);
         // Add Machine Material Issuance
         $employee = $this->employeeRepository->allActive();
         // $vendor = $this->vendorRepository->worker();
@@ -481,7 +482,8 @@ class StockController extends Controller
 
     public function store(StockRequest $request)
     {
-        $this->authorize('create', Stock::class);
+        // Machine material issuance has its own permissions; issuances / receipts use PTC & Issuances
+        $this->authorize('create', ! empty($request->input('machine_id')) && empty($request->input('issue_id')) ? MachineIssuance::class : Stock::class);
         // Store Issuance
         $validatedData = $request->validated();
         if (array_sum($request->input('quantity', [])) == 0) {
@@ -585,7 +587,8 @@ class StockController extends Controller
 
     public function show2($id)
     {
-        $this->authorize('show', Stock::class);
+        $this->authorize('show', MachineIssuance::class);
+        MachineIssuance::where('stock_type', 2)->findOrFail($id);
         // Show Machine Material Issuance
         $issue = $this->stockRepository->get($id);
         $issueItem = $this->stockItemRepository->getMM($id);
@@ -763,7 +766,8 @@ class StockController extends Controller
 
     public function edit2(Stock $id)
     {
-        $this->authorize('edit', Stock::class);
+        $this->authorize('edit', MachineIssuance::class);
+        abort_unless($this->stockRepository->issuanceKind($id) === 'machine', 404);
         // Edit Machine Material Issuance
         $issueItem = $this->stockItemRepository->getMM($id->stock_id);
         $employee = $this->employeeRepository->wages();
@@ -787,10 +791,11 @@ class StockController extends Controller
 
     public function update(StockUpdateRequest $request, $id)
     {
-        $this->authorize('edit', Stock::class);
         // Update Issuance / machine issue / issuance receipt (nothing else is edited through /issue)
         $stock = Stock::findOrFail($id);
-        abort_if($this->stockRepository->issuanceKind($stock) === null, 404);
+        $kind = $this->stockRepository->issuanceKind($stock);
+        $this->authorize('edit', $kind === 'machine' ? MachineIssuance::class : Stock::class);
+        abort_if($kind === null, 404);
         if (array_sum($request->input('quantity', [])) == 0) {
             return redirect()->back()->with(['fails' => 'Fill the form properly'])->withInput();
         }
@@ -941,7 +946,8 @@ class StockController extends Controller
      */
     public function printMachineIssuance($id)
     {
-        $this->authorize('show', Stock::class);
+        $this->authorize('show', MachineIssuance::class);
+        MachineIssuance::where('stock_type', 2)->findOrFail($id);
         $issue = $this->stockRepository->get($id);
         $issueItem = $this->stockItemRepository->getMM($id);
 
@@ -2710,7 +2716,7 @@ class StockController extends Controller
      */
     public function deleteCheck($id)
     {
-        $this->authorize('delete', Stock::class);
+        $this->authorize('delete', $this->deletePolicyTarget(Stock::findOrFail($id)));
 
         return $this->deletionCheckResponse($this->stockRepository->deletionImpact($id));
     }
@@ -2720,8 +2726,8 @@ class StockController extends Controller
      */
     public function destroy($id)
     {
-        $this->authorize('delete', Stock::class);
         $stock = Stock::findOrFail($id);
+        $this->authorize('delete', $this->deletePolicyTarget($stock));
         $listing = match ($this->stockRepository->documentKind($stock)) {
             'ptc' => route('ptc'),
             'machine' => route('missue'),
@@ -2734,5 +2740,11 @@ class StockController extends Controller
             fn () => $this->stockRepository->deleteDocument($id),
             $listing
         );
+    }
+
+    /** Machine material issuances are deleted with their own permission, everything else with PTC & Issuances. */
+    private function deletePolicyTarget(Stock $stock): string
+    {
+        return $this->stockRepository->documentKind($stock) === 'machine' ? MachineIssuance::class : Stock::class;
     }
 }

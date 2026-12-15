@@ -72,20 +72,27 @@ class SecurityBasicsTest extends TestCase
         $this->assertNotSame($sessionId, session()->getId(), 'new session id');
     }
 
-    public function test_reset_test_data_is_available_to_the_admin_only(): void
+    public function test_reset_test_data_is_available_to_the_one_main_admin_only(): void
     {
         $this->assertTrue(Route::has('data-reset.index'));
         $this->assertTrue(Route::has('data-reset.run'));
 
-        // Admin: menu link + the confirmation screen (a preview only; nothing is run here)
-        $admin = User::where('role_id', User::ROLE_ADMIN)->orderBy('id')->firstOrFail();
-        $this->actingAs($admin)->get(route('dashboard'))->assertOk()->assertSee('Reset Test Data');
-        $this->actingAs($admin)->get(route('data-reset.index'))->assertOk();
+        // The main admin account (config app.super_admin_user_id): menu link + the confirmation screen
+        $main = User::where('role_id', User::ROLE_ADMIN)->orderBy('id')->firstOrFail();
+        config(['app.super_admin_user_id' => $main->id]);
+        $this->actingAs($main)->get(route('dashboard'))->assertOk()->assertSee('Reset Test Data');
+        $this->actingAs($main)->get(route('data-reset.index'))->assertOk();
 
-        // Any other user: no link, and neither URL is reachable
-        $user = $this->user();
-        $this->actingAs($user)->get(route('dashboard'))->assertDontSee('Reset Test Data');
-        $this->assertNotSame(200, $this->actingAs($user)->get(route('data-reset.index'))->getStatusCode());
-        $this->assertNotSame(200, $this->actingAs($user)->post(route('data-reset.run'), ['confirmation' => 'RESET'])->getStatusCode());
+        // Another user in the Admin role, and any other user: no link, and neither URL is reachable
+        $otherAdmin = User::create(['name' => 'Second Admin', 'email' => 'admin2-'.uniqid().'@test.local', 'password' => Hash::make('right-pass'), 'role_id' => User::ROLE_ADMIN]);
+        foreach ([$otherAdmin, $this->user()] as $user) {
+            $this->actingAs($user)->get(route('dashboard'))->assertOk()->assertDontSee('Reset Test Data');
+            $this->assertSame(403, $this->actingAs($user)->get(route('data-reset.index'))->getStatusCode());
+            $this->assertSame(403, $this->actingAs($user)->post(route('data-reset.run'), ['confirm_phrase' => 'RESET'])->getStatusCode());
+        }
+        $this->assertTrue($otherAdmin->can('access', \App\Models\Order::class), 'the second admin keeps every other right');
+
+        // No role permission can grant it: it is not in the permissions table at all
+        $this->assertFalse(\Illuminate\Support\Facades\DB::table('permissions')->where('name', 'like', '%reset%')->exists());
     }
 }

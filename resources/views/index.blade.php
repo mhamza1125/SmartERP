@@ -82,6 +82,8 @@
             @if(auth()->user()->can('stocks_access', App\Models\Stock::class) || 
                 auth()->user()->can('access', App\Models\Stock::class) || 
                 auth()->user()->can('access', App\Models\StockAdjustment::class) ||
+                auth()->user()->can('access', App\Models\MachineIssuance::class) ||
+                auth()->user()->can('access', App\Models\GeneralIssuance::class) ||
                 auth()->user()->can('access', App\Models\Machine::class))
             <li class="dropdown">
                 <a href="#" class="menu-toggle nav-link has-dropdown">
@@ -97,13 +99,17 @@
                     @endcan
                     @can('access', App\Models\Stock::class)
                         <li><a class="nav-link" href="{{ route('ptc') }}">PTC</a></li>
-                        {{-- Issuance / receiving modules run on the same PTC & Issuances permissions --}}
-                        <li><a class="nav-link" href="{{ route('missue') }}">Material Issuance</a></li>
-                        <li><a class="nav-link" href="{{ route('generalIssuance') }}">General Issuance</a></li>
                         {{-- Commenting Out --}}
                         {{-- <li><a class="nav-link" href="{{ route('issue') }}">Issuance</a></li> --}}
                         {{-- <li><a class="nav-link" href="{{ route('receiveIssue') }}">Receive</a></li> --}}
                         {{-- <li><a class="nav-link" href="{{ route('igroup') }}">Groups / Lots</a></li> --}}
+                    @endcan
+                    {{-- Each has its own permissions (Roles & Permissions > Production & Stock) --}}
+                    @can('access', App\Models\MachineIssuance::class)
+                        <li><a class="nav-link" href="{{ route('missue') }}">Material Issuance</a></li>
+                    @endcan
+                    @can('access', App\Models\GeneralIssuance::class)
+                        <li><a class="nav-link" href="{{ route('generalIssuance') }}">General Issuance</a></li>
                     @endcan
 
                     {{-- Machines links --}}
@@ -320,8 +326,8 @@
                 @can('access', App\Models\ActivityLog::class)
                   <li><a class="nav-link" href="{{ route('activityLog.index') }}">Activity Log</a></li>
                 @endcan
-                {{-- Reset Test Data (destructive): Admin only through SettingsPolicy::resetData --}}
-                @can('resetData', App\Models\Settings::class)
+                {{-- Reset Test Data (destructive): only the one main admin account (User::isSuperAdmin) --}}
+                @can('reset-test-data')
                   <li><a class="nav-link text-danger" href="{{ route('data-reset.index') }}">Reset Test Data</a></li>
                 @endcan
               </ul>

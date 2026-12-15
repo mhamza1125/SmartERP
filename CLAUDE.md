@@ -91,10 +91,11 @@ Roles and their permissions are data (`roles`, `permission_role`; editable in Se
 
 Route middleware:
 - `is_admin` — role_id == 1 only
+- `super_admin` — the one main admin account only (`User::isSuperAdmin()`, `config('app.super_admin_user_id')`, default 1); used only by Settings > Reset Test Data
 - `all` — any authenticated user with a role
 - `auth` — standard Laravel auth
 
-Authorization is two-layered: **middleware applied in each controller's constructor** (`$this->middleware(['auth', 'all'])`; routes in `web.php` carry none, owner decision D9, 2026-11-25; the one exception is the Settings > Reset Test Data group, which also has `auth` + `is_admin` on the routes) + **Policy `$this->authorize()`** (fine-grained) in every action. Both must be present. Policies are registered in `app/Providers/AuthServiceProvider.php`.
+Authorization is two-layered: **middleware applied in each controller's constructor** (`$this->middleware(['auth', 'all'])`; routes in `web.php` carry none, owner decision D9, 2026-11-25; the one exception is the Settings > Reset Test Data group, which also has `auth` + `super_admin` on the routes) + **Policy `$this->authorize()`** (fine-grained) in every action. Both must be present. Policies are registered in `app/Providers/AuthServiceProvider.php`.
 
 ### View Naming Convention
 

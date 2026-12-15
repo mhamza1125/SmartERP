@@ -5,6 +5,8 @@ namespace App\Providers;
 use App\Models\ActivityLog;
 use App\Models\Asset;
 use App\Models\Liability;
+use App\Models\GeneralIssuance;
+use App\Models\MachineIssuance;
 use App\Models\StockAdjustment;
 use App\Models\Bank;
 use App\Models\Category;
@@ -29,6 +31,8 @@ use App\Models\Transaction;
 use App\Policies\ActivityLogPolicy;
 use App\Policies\AssetPolicy;
 use App\Policies\LiabilityPolicy;
+use App\Policies\GeneralIssuancePolicy;
+use App\Policies\MachineIssuancePolicy;
 use App\Policies\StockAdjustmentPolicy;
 use App\Policies\BankPolicy;
 use App\Policies\AdminPolicy;
@@ -66,6 +70,8 @@ class AuthServiceProvider extends ServiceProvider
         Asset::class       => AssetPolicy::class,
         Liability::class   => LiabilityPolicy::class,
         StockAdjustment::class => StockAdjustmentPolicy::class,
+        MachineIssuance::class => MachineIssuancePolicy::class,
+        GeneralIssuance::class => GeneralIssuancePolicy::class,
         Material::class    => MaterialPolicy::class,
         Bank::class        => BankPolicy::class,
         Product::class     => ProductPolicy::class,
@@ -98,7 +104,13 @@ class AuthServiceProvider extends ServiceProvider
         // it keeps the Admin from being locked out (e.g. of Roles & Permissions) and covers
         // permissions added later. Every other role is decided by the policies, i.e. by the
         // permissions ticked for it under Settings > Roles & Permissions.
-        Gate::before(fn (User $user) => $user->isAdmin() ? true : null);
+        // Abilities the Admin role does not pass automatically: decided by their own gate only
+        $notForEveryAdmin = ['reset-test-data'];
+        Gate::before(fn (User $user, string $ability) => $user->isAdmin() && ! in_array($ability, $notForEveryAdmin, true) ? true : null);
+
+        // Settings > Reset Test Data: only the one main admin account (User::isSuperAdmin), never a
+        // role permission (user decision 2026-12-15)
+        Gate::define('reset-test-data', fn (User $user) => $user->isSuperAdmin());
 
         // Customer names on the cash / bank / transaction pages: Admin only (Gate::before above);
         // everyone else sees the customer number (customerLabel()). User decision 2026-12-10: the

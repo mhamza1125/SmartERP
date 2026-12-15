@@ -6,8 +6,8 @@ use App\Exceptions\DocumentLockedException;
 use App\Exceptions\StockBatchException;
 use App\Http\Requests\GeneralIssuanceRequest;
 use App\Http\Requests\GeneralIssuanceReturnRequest;
+use App\Models\GeneralIssuance;
 use App\Models\Order;
-use App\Models\Stock;
 use App\Repositories\EmployeeRepository;
 use App\Repositories\GeneralIssuanceRepository;
 use App\Repositories\OrderRepository;
@@ -16,7 +16,7 @@ use App\Repositories\VendorRepository;
 
 /**
  * Production > General Issuance: material issued for any purpose, without a PTC or product, and
- * what comes back. Permissions: PTC & Issuances (StockPolicy).
+ * what comes back. Permissions: General Issuance (GeneralIssuancePolicy, general_issuances_*).
  */
 class GeneralIssuanceController extends Controller
 {
@@ -27,14 +27,14 @@ class GeneralIssuanceController extends Controller
 
     public function index()
     {
-        $this->authorize('access', Stock::class);
+        $this->authorize('access', GeneralIssuance::class);
 
         return view('generalIssuance', ['issuances' => $this->repository->all()]);
     }
 
     public function create(EmployeeRepository $employees, VendorRepository $vendors, OrderRepository $orders, StockItemRepository $stock)
     {
-        $this->authorize('create', Stock::class);
+        $this->authorize('create', GeneralIssuance::class);
 
         return view('addGeneralIssuance', $this->formData($employees, $vendors, $orders, $stock) + [
             'issuance' => null,
@@ -45,7 +45,7 @@ class GeneralIssuanceController extends Controller
 
     public function store(GeneralIssuanceRequest $request)
     {
-        $this->authorize('create', Stock::class);
+        $this->authorize('create', GeneralIssuance::class);
 
         try {
             $id = $this->repository->store($request->validated());
@@ -58,7 +58,7 @@ class GeneralIssuanceController extends Controller
 
     public function show($id)
     {
-        $this->authorize('show', Stock::class);
+        $this->authorize('show', GeneralIssuance::class);
 
         return view('generalIssuanceInfo', [
             'issuance' => $this->repository->get($id),
@@ -69,7 +69,7 @@ class GeneralIssuanceController extends Controller
 
     public function edit($id, EmployeeRepository $employees, VendorRepository $vendors, OrderRepository $orders, StockItemRepository $stock)
     {
-        $this->authorize('edit', Stock::class);
+        $this->authorize('edit', GeneralIssuance::class);
         $issuance = $this->repository->get($id);
 
         return view('addGeneralIssuance', $this->formData($employees, $vendors, $orders, $stock, (int) $issuance->order_id) + [
@@ -81,7 +81,7 @@ class GeneralIssuanceController extends Controller
 
     public function update(GeneralIssuanceRequest $request, $id)
     {
-        $this->authorize('edit', Stock::class);
+        $this->authorize('edit', GeneralIssuance::class);
 
         try {
             $this->repository->update($id, $request->validated());
@@ -94,7 +94,7 @@ class GeneralIssuanceController extends Controller
 
     public function print($id)
     {
-        $this->authorize('show', Stock::class);
+        $this->authorize('show', GeneralIssuance::class);
 
         return view('print.general-issuance', [
             'issuance' => $this->repository->get($id),
@@ -105,21 +105,21 @@ class GeneralIssuanceController extends Controller
 
     public function deleteCheck($id)
     {
-        $this->authorize('delete', Stock::class);
+        $this->authorize('delete', GeneralIssuance::class);
 
         return $this->deletionCheckResponse($this->repository->deletionImpact($id));
     }
 
     public function destroy($id)
     {
-        $this->authorize('delete', Stock::class);
+        $this->authorize('delete', GeneralIssuance::class);
 
         return $this->runDeletion($this->repository->deletionImpact($id), fn () => $this->repository->delete($id), route('generalIssuance'));
     }
 
     public function createReturn($id)
     {
-        $this->authorize('create', Stock::class);
+        $this->authorize('create', GeneralIssuance::class);
 
         return view('addGeneralIssuanceReturn', [
             'issuance' => $this->repository->get($id),
@@ -129,7 +129,7 @@ class GeneralIssuanceController extends Controller
 
     public function storeReturn(GeneralIssuanceReturnRequest $request, $id)
     {
-        $this->authorize('create', Stock::class);
+        $this->authorize('create', GeneralIssuance::class);
         $this->repository->storeReturn($id, $request->validated());
 
         return redirect()->route('generalIssuance.show', $id)->with('success', 'Returned material saved');
@@ -137,14 +137,14 @@ class GeneralIssuanceController extends Controller
 
     public function returnDeleteCheck($returnId)
     {
-        $this->authorize('delete', Stock::class);
+        $this->authorize('delete', GeneralIssuance::class);
 
         return $this->deletionCheckResponse($this->repository->returnDeletionImpact($returnId));
     }
 
     public function destroyReturn($returnId)
     {
-        $this->authorize('delete', Stock::class);
+        $this->authorize('delete', GeneralIssuance::class);
         $issuanceId = $this->repository->getReturn($returnId)->issue_id;
 
         return $this->runDeletion($this->repository->returnDeletionImpact($returnId), fn () => $this->repository->deleteReturn($returnId), route('generalIssuance.show', $issuanceId));

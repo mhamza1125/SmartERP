@@ -10,7 +10,7 @@
           <div class="card-header">
             <h4>General Issuance</h4>
             <div class="card-header-action">
-              @can('create', App\Models\Stock::class)<a href="{{ route('generalIssuance.add') }}" class="btn btn-primary">Add Issuance</a>@endcan
+              @can('create', App\Models\GeneralIssuance::class)<a href="{{ route('generalIssuance.add') }}" class="btn btn-primary">Add Issuance</a>@endcan
             </div>
           </div>
           <div class="card-body">
@@ -49,9 +49,9 @@
                       <td>{{ \Illuminate\Support\Str::limit($issuance->description, 50) }}</td>
                       <td>{{ $issuance->user_name ?? '-' }}</td>
                       <td class="text-nowrap">
-                        @can('show', App\Models\Stock::class)<a href="{{ route('generalIssuance.show', $issuance->stock_id) }}" class="btn btn-primary btn-sm">View</a>@endcan
-                        @can('edit', App\Models\Stock::class)<a href="{{ route('generalIssuance.edit', $issuance->stock_id) }}" class="btn btn-info btn-sm">Edit</a>@endcan
-                        @can('delete', App\Models\Stock::class)@include('deleteButton', ['url' => route('generalIssuance.destroy', $issuance->stock_id), 'check' => route('generalIssuance.deleteCheck', $issuance->stock_id), 'label' => 'General issuance '.$issuance->stock_no])@endcan
+                        @can('show', App\Models\GeneralIssuance::class)<a href="{{ route('generalIssuance.show', $issuance->stock_id) }}" class="btn btn-primary btn-sm">View</a>@endcan
+                        @can('edit', App\Models\GeneralIssuance::class)<a href="{{ route('generalIssuance.edit', $issuance->stock_id) }}" class="btn btn-info btn-sm">Edit</a>@endcan
+                        @can('delete', App\Models\GeneralIssuance::class)@include('deleteButton', ['url' => route('generalIssuance.destroy', $issuance->stock_id), 'check' => route('generalIssuance.deleteCheck', $issuance->stock_id), 'label' => 'General issuance '.$issuance->stock_no])@endcan
                       </td>
                     </tr>
                   @endforeach

@@ -37,6 +37,8 @@ class ImageController extends Controller
         abort_if($model === null, 403);
         if ($id->table_name === 'vendors' && (string) \App\Models\Vendor::where('vendor_id', $id->table_id)->value('vendor_type') === '1') {
             $this->authorize('contractors_edit', $model);
+        } elseif ($id->table_name === 'stocks' && \App\Models\MachineIssuance::where('stock_id', $id->table_id)->exists()) {
+            $this->authorize('edit', \App\Models\MachineIssuance::class); // machine material issuance photos
         } else {
             $this->authorize('edit', $model);
         }

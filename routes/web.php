@@ -51,12 +51,11 @@ Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard
 
 Route::group(['middleware' => 'auth'], function () {
     Route::group([
-        'middleware' => ['auth', 'is_admin'],
+        'middleware' => ['auth', 'super_admin'],
     ], function () {
-        // Add Routes Here
-
-        // Settings > Reset Test Data (destructive). Admin only: is_admin here + in the controller and
-        // SettingsPolicy::resetData. Always available to the admin (user decision 2026-11-25, replaces D10's .env switch).
+        // Settings > Reset Test Data (destructive). Only the one main admin account (User::isSuperAdmin,
+        // config app.super_admin_user_id; user decision 2026-12-15): super_admin here + in the controller
+        // and the reset-test-data gate. Not a role permission.
         Route::get('/settings/reset-data', [\App\Http\Controllers\DataResetController::class, 'index'])->name('data-reset.index');
         Route::post('/settings/reset-data', [\App\Http\Controllers\DataResetController::class, 'run'])->name('data-reset.run');
     });

@@ -35,6 +35,15 @@ class User extends Authenticatable
         return $this->role_id === self::ROLE_ADMIN;
     }
 
+    /**
+     * The one main admin account (config app.super_admin_user_id, default 1), still in the Admin
+     * role. Only this user may reset test data; no role or permission grants it.
+     */
+    public function isSuperAdmin(): bool
+    {
+        return $this->isAdmin() && (int) $this->getKey() === (int) config('app.super_admin_user_id');
+    }
+
     public function role()
     {
         return $this->belongsTo(Role::class);

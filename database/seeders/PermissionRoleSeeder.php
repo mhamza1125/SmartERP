@@ -33,6 +33,8 @@ class PermissionRoleSeeder extends Seeder
             'returns'       => ['access', 'show', 'create', 'edit', 'delete'],
             'stocks'        => ['access', 'show', 'edit'], // stock comes from documents; edit = batch reserve / split
             'issuances'     => ['access', 'show', 'create', 'edit', 'delete'],
+            'machine_issuances' => ['access', 'show', 'create', 'edit', 'delete'],
+            'general_issuances' => ['access', 'show', 'create', 'edit', 'delete'],
 
             // Products & Materials
             'products'      => ['access', 'show', 'create', 'edit', 'delete'],
@@ -85,7 +87,7 @@ class PermissionRoleSeeder extends Seeder
         $managerModules = [
             'orders', 'deliveries',
             'purchases', 'receives', 'returns',
-            'stocks', 'issuances',
+            'stocks', 'issuances', 'machine_issuances', 'general_issuances',
             'products', 'materials', 'machines',
             'customers', 'vendors', 'contractors', 'employees',
             'attendance',

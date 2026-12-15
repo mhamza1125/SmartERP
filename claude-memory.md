@@ -61,6 +61,7 @@ routes/
 | Alias | Class | Guards |
 |---|---|---|
 | `is_admin` | Admin | Requires `role_id == 1`; else redirect to login |
+| `super_admin` | Main admin account | `User::isSuperAdmin()`: Admin role AND id = `config('app.super_admin_user_id')` (env SUPER_ADMIN_USER_ID, default 1); else 403. Reset Test Data only |
 | `all` | All | Requires `role_id == 1` OR any role assigned; else redirect to login |
 | `auth` | Authenticate | Standard Laravel auth; redirects unauthenticated to login |
 | `guest` | RedirectIfAuthenticated | Redirects authenticated users to home |
@@ -166,7 +167,7 @@ Additional domain-specific methods are added per repository beyond these five.
 - Production > General Issuance (`/general-issuance`, `GeneralIssuanceController` / `GeneralIssuanceRepository`): material handed out for any purpose, kept apart from PTC; no product, no stage, no machine, no wages. Worker (employee or contractor, `table_name` employee|vendor, '' + employee_id 0 when nobody) and order are optional; any material may be issued
 - Issue = `stocks` stock_type 2, status 12, `GI-{YYMM}{NNN}`; return ("Receive Back") = stock_type 1, status 12, `issue_id` = issuance, `GR-{YYMM}{NNN}`, at most what is still out per material. Not returned = used. Lines are plain material `stock_items` (product_type_id 0), so the shared material stock formula, the material ledger and D3 cover them
 - Edit: a material already returned cannot be removed or lowered below what came back (D4). Delete: blocked while returns exist; a return cannot be deleted once its material was used again (`stockInRemovalShortfalls`)
-- Kept out of the old /issue paths: `StockRepository::receiveIssue()` and `documentKind()` skip status 12; Activity Log links go to `generalIssuance.show`. Permissions: PTC & Issuances (StockPolicy, `issuances_*`)
+- Kept out of the old /issue paths: `StockRepository::receiveIssue()` and `documentKind()` skip status 12; Activity Log links go to `generalIssuance.show`. Permissions: own module `general_issuances_*` (GeneralIssuance model + GeneralIssuancePolicy, since 2026-12-15)
 
 ### Batch-Tracked Product Stock (2026-10-14)
 - `stock_batches`: one lot of one product type. `source_type` is one of ptc | purchase | issuance | opening | split | legacy, with `source_id`. `order_id` = reserved for that order; NULL = free.
@@ -390,6 +391,11 @@ When receiving purchase items, the **approved qty** (not ordered/delivered qty) 
 - Deleting an employee / contractor deletes their own wage rates + history
 - Deleting an employee also deletes their `salaries` rows (own salary rate + history) and opening balance entry (any amount). Until 2026-11-26 `salaries` rows blocked the delete, and every employee has one, so no employee could be deleted. Still blocking: payroll items, stock records, machines, non-opening ledger transactions, bank accounts
 
+## Separate issuance permissions (2026-12-15, user decision)
+- Machine Material Issuance (`machine_issuances_*`, `MachineIssuance` model = stocks with status 4, `MachineIssuancePolicy`) and General Issuance (`general_issuances_*`, `GeneralIssuance` = status 12, `GeneralIssuancePolicy`) no longer use PTC & Issuances (`issuances_*`). Listed separately under Roles & Permissions > Production & Stock
+- Shared /issue endpoints pick the policy by document kind: `StockController::store` (machine_id, no issue_id), `update` (issuanceKind machine), `deleteCheck` / `destroy` (`deletePolicyTarget`); machine show / edit / print 404 for any other document; machine photos deleted with machine_issuances_edit
+- Migration 2026_12_15_000001 copies each role's issuances_{action} to both new modules so nobody lost access; remove per role in Settings
+
 ## Wages lines (2026-12-15)
 - A received line earns wages only when a work log was picked and a rate was found: `StockItem::whereEarnsWages()` (work_logs not '0'/'' and work_wages not '0'/''/NULL). Used by /wages, Wages Info, employee ledger, contractor ledger + balance; receiving with work log None never shows wages
 - `work_logs` = pipe-separated head ids: Product Stage heads (type 12) on PTC receivings, Product Costing heads (type 14) on older ones. Show names with `HeadRepository::getByIds` (any type), never a type-14-only list (that left Work Done blank)
@@ -470,7 +476,7 @@ When receiving purchase items, the **approved qty** (not ordered/delivered qty) 
 - **Orders:** delivered lines keep price, quantity >= delivered, cannot be removed; customer fixed once delivered (`OrderRepository::assertDeliveredLinesKept`). Status table `Order::TRANSITIONS`: Draft→Confirmed|Cancelled; Confirmed→Dispatched|Delivered|Cancelled; Dispatched→Delivered; Dispatched / Delivered need a delivery; Cancelled needs no delivery and no reserved stock; moving back = re-open, admin only (`OrderPolicy::reopen` false, Gate::before). New orders start Draft or Confirmed. Applied in the status menu and the delivery form. Server-side over-delivery check `assertNotOverDelivered` (F-40)
 - **Money:** payments + bank charges, transfers (4 statements) and edits in one transaction; `lockMoneyAccounts()` (bank rows; cash = the `company` row) before the balance check; edits re-check the balance with their own old amount available (`balanceEffect`); `TransactionRequest` / `TransactionUpdateRequest` (allowed transaction_to → type pairs `TYPES_BY_PARTY`, amount > 0, bank 0 or existing)
 - **Numbers:** `App\Support\DocumentNumbers` (MAX + 1 FOR UPDATE inside the save, Asia/Karachi; formats unchanged); issuance and PTC numbers are assigned by the server, not the form. UNIQUE order_no / job_no / delivery_no (migrations 2026_11_25_100001-3); UNIQUE stock_no migration 100004 is in `database/migrations/deferred/` (2026-12-07; it stopped every newer migration): run with --path only after Q20 + DATA_FIXES F
-- **Security:** login throttled 5 / minute per email + IP; logout invalidates the session; Reset Test Data always in Settings for the Admin role only (is_admin + SettingsPolicy::resetData; the ALLOW_DATA_RESET switch was removed 2026-11-25 at the user's request)
+- **Security:** login throttled 5 / minute per email + IP; logout invalidates the session; Reset Test Data in Settings for ONE user only, the main admin account (2026-12-15: `super_admin` middleware + `reset-test-data` gate, which Gate::before does not pass for other admins; not a role permission). The ALLOW_DATA_RESET switch was removed 2026-11-25 at the user's request
 - **Dashboard:** Low Stock = product sizes whose /stock total (all stages but Rejection 105) < 50, from one `pStock()`; Expense This Month = credit - debit; Running PTCs one row per PTC, with an Order column (job no, "Default PTC" when none) and the same DataTables search / sort / column reorder as the Orders / Purchases tables (`.js-dashboard-table`, id dashboardPtcs). Receipt print status = purchase fully received as of that receipt (1) or partially (2)
 - **Indexes** (migration 2026_11_25_100000): stock_items(stock_id), (product_type_id, stage_id), (material_id); stocks(ptc_id), (issue_id), (order_id), (table_name, stock_type); transactions(transaction_to, payee_id), (bank_id), (transaction_date)
 - Owner follow-ups: docs/OWNER_ACTIONS.md, docs/DATA_FIXES.md, docs/BACKUP.md; open questions in docs/AUDIT_QUESTIONS.md (Q25 onwards; the texts of Q17 and Q19-Q24 were not kept in the repository)
