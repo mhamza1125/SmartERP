@@ -86,17 +86,7 @@
                           <td>{{\Carbon\Carbon::parse($item->stock_date)->format('d-m-Y')}}</td>
                           <td>{{$item->article_no}} - Size {{$item->sname}}</td>
                           <td>{{$item->stage}}</td>
-                          <td>
-                            @foreach(explode('|', $item->work_logs) as $index => $work)
-                              @php
-                                $headName = $head->firstWhere('head_id', $work)?->name;
-                              @endphp
-                              @if($headName)
-                                @if($index > 0)<span>, </span>@endif
-                                <span>{{ $headName }}</span>
-                              @endif
-                            @endforeach
-                          </td>
+                          <td>{{ $item->work_names ?: '-' }}</td>
                           <td>{{ number_format((float) ($item->quantity ?? 0), 2) }} {{$item->uname}}</td>
                           <td>{{ number_format((float) ($item->total_wages), 2) }}</td>
                         </tr>

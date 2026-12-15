@@ -390,6 +390,10 @@ When receiving purchase items, the **approved qty** (not ordered/delivered qty) 
 - Deleting an employee / contractor deletes their own wage rates + history
 - Deleting an employee also deletes their `salaries` rows (own salary rate + history) and opening balance entry (any amount). Until 2026-11-26 `salaries` rows blocked the delete, and every employee has one, so no employee could be deleted. Still blocking: payroll items, stock records, machines, non-opening ledger transactions, bank accounts
 
+## Wages lines (2026-12-15)
+- A received line earns wages only when a work log was picked and a rate was found: `StockItem::whereEarnsWages()` (work_logs not '0'/'' and work_wages not '0'/''/NULL). Used by /wages, Wages Info, employee ledger, contractor ledger + balance; receiving with work log None never shows wages
+- `work_logs` = pipe-separated head ids: Product Stage heads (type 12) on PTC receivings, Product Costing heads (type 14) on older ones. Show names with `HeadRepository::getByIds` (any type), never a type-14-only list (that left Work Done blank)
+
 ## Vendor balance (2026-11-21)
 - /vendor Balance = the ledger's (vendor.detail): received purchases (approved qty x price, D1 2026-11-25) - purchase returns + SUM(debit - credit) of all vendor / contractor transactions of the vendor (`VendorRepository::vendorWithBalance`). It used to add credits and drop wages / contractor rows
 - /contractor Balance (2026-12-14) = the contractor ledger's: same formula + wages of received work (`VendorRepository::contractorWithBalance`; `contractorWageLines()` + `wageAmount()` are shared with the ledger, never copy them)

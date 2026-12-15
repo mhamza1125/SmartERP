@@ -10,6 +10,12 @@
 function erpNumber(value) {
     return parseFloat(String(value === undefined || value === null ? '' : value).replace(/,/g, ''));
 }
+// Material stock of one row of stockData (StockItemRepository::stock()). The figures come as text
+// ("12.50") or null, so add them as numbers: text + text joins the strings and gives NaN.
+function erpMaterialStock(item) {
+    var n = function (v) { return erpNumber(v) || 0; };
+    return n(item.total_received) + n(item.stockIn) - n(item.total_returned) - n(item.stockOut);
+}
 function erpRound2(value) {
     return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 }
@@ -432,7 +438,7 @@ $(document).ready(function () {
             // Find the stock item for the selected material
             var stockItem = stockData.find(item => item.material_id == materialId);
             if (stockItem) {
-                var availableStock = stockItem.total_received + stockItem.stockIn - stockItem.total_returned - stockItem.stockOut - totalQuantityInTable;
+                var availableStock = erpMaterialStock(stockItem) - totalQuantityInTable;
                 $('#available_stock').val(parseFloat(availableStock.toFixed(4)));
                 // $('#available_stock').val(erpRound2(availableStock));
             } else {
@@ -1744,7 +1750,7 @@ $(document).ready(function () {
             // Find the stock item for the selected material
             var stockItem = stockData.find(item => item.material_id == materialId);
             if (stockItem) {
-                var availableStock = stockItem.total_received + stockItem.stockIn - stockItem.total_returned - stockItem.stockOut + totalQuantityInTable2 - totalQuantityInTable;
+                var availableStock = erpMaterialStock(stockItem) + totalQuantityInTable2 - totalQuantityInTable;
                 $('#available_stock').val(erpRound2(availableStock));
                 // $('#available_stock').val(isFinite(availableStock) ? availableStock : 0);
             } else {
@@ -2030,6 +2036,7 @@ $(document).ready(function () {
         // Required Material Qty, Issued Qty, Remaining Qty to Issue Against Order 
         $('#material_id').on('change', function () {
             var materialId = $(this).val();
+            if (typeof ajaxMQtyUrl === 'undefined' || !$('#order_id').length) { return; } // order / article issuance pages only (not machine material)
             var orderId = $('#order_id').val();
             $.ajax({
                 url: ajaxMQtyUrl,
@@ -2052,6 +2059,7 @@ $(document).ready(function () {
         // Required Material Qty, Issued Qty, Remaining Qty to Issue Against Specific Article 
         $('#material_id').on('change', function () {
             var materialId = $(this).val();
+            if (typeof ajaxAMQtyUrl === 'undefined' || !$('#order_id').length) { return; } // order / article issuance pages only (not machine material)
             var orderId = $('#order_id').val();
             var productId = $('#product_type_id').val();
             $.ajax({
@@ -2068,6 +2076,7 @@ $(document).ready(function () {
         // Required Material Qty, Issued Qty, Remaining Qty to Issue Against Specific Article Type
         $('#material_id').on('change', function () {
             var materialId = $(this).val();
+            if (typeof ajaxATMQtyUrl === 'undefined' || !$('#order_id').length) { return; } // order / article issuance pages only (not machine material)
             var orderId = $('#order_id').val();
             var productId = $('#product_type_id').val();
             $.ajax({

@@ -97,6 +97,9 @@
                     @endcan
                     @can('access', App\Models\Stock::class)
                         <li><a class="nav-link" href="{{ route('ptc') }}">PTC</a></li>
+                        {{-- Issuance / receiving modules run on the same PTC & Issuances permissions --}}
+                        <li><a class="nav-link" href="{{ route('missue') }}">Material Issuance</a></li>
+                        <li><a class="nav-link" href="{{ route('generalIssuance') }}">General Issuance</a></li>
                         {{-- Commenting Out --}}
                         {{-- <li><a class="nav-link" href="{{ route('issue') }}">Issuance</a></li> --}}
                         {{-- <li><a class="nav-link" href="{{ route('receiveIssue') }}">Receive</a></li> --}}
@@ -106,10 +109,6 @@
                     {{-- Machines links --}}
                     @can('access', App\Models\Machine::class)
                         <li><a class="nav-link" href="{{ route('machine') }}">Machines</a></li>
-                    @endcan
-                    @can('access', App\Models\Stock::class)
-                        <li><a class="nav-link" href="{{ route('missue') }}">Material Issuance</a></li>
-                        <li><a class="nav-link" href="{{ route('generalIssuance') }}">General Issuance</a></li>
                     @endcan
                 </ul>
             </li>

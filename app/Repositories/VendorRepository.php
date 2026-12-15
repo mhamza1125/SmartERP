@@ -5,6 +5,7 @@ namespace App\Repositories;
 use App\Support\DeletionImpact;
 use App\Repositories\Concerns\ChecksReferences;
 use App\Repositories\ImageRepository;
+use App\Models\StockItem;
 use App\Models\Vendor;
 use Illuminate\Support\Facades\DB;
 
@@ -101,7 +102,7 @@ class VendorRepository implements GlobalInterface
             ->when($vendorId !== null, fn ($query) => $query->where('stocks.employee_id', $vendorId))
             ->where('stocks.table_name', 'vendor')
             ->where('stocks.stock_type', '1') // StockIN
-            ->where('stock_items.work_wages', '!=', '0')
+            ->where(fn ($query) => StockItem::whereEarnsWages($query))
             ->select(
                 'stocks.employee_id as vendor_id',
                 'stocks.stock_id',

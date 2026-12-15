@@ -179,7 +179,6 @@ class StockController extends Controller
     {
         $this->authorize('show', Transaction::class);
         // Show Monthly & Filtered Wages
-        $head = $this->headRepository->get('14');
         $issue = $this->stockRepository->get($id);
         $dfrom = $request->input('dfrom');
         $dto = $request->input('dto');
@@ -191,7 +190,6 @@ class StockController extends Controller
         $totalWages = $wages->sum('total_wages');
 
         return view('wagesInfo', [
-            'head' => $head,
             'issue' => $issue,
             'wages' => $wages,
             'totalWages' => $totalWages,

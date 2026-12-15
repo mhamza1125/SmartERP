@@ -262,7 +262,7 @@ class EmployeeController extends Controller
             ->where('stocks.employee_id', $employeeId)
             ->where('stocks.table_name', 'employee')
             ->where('stocks.stock_type', '1') // StockIN
-            ->where('stock_items.work_wages', '!=', '0')
+            ->where(fn ($query) => \App\Models\StockItem::whereEarnsWages($query))
             ->select(
                 'stocks.stock_id',
                 'stocks.stock_no',

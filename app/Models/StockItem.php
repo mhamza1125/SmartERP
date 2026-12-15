@@ -37,4 +37,18 @@ class StockItem extends Model
     {
         $this->attributes['component_product_type_id'] = empty($value) ? null : (int) $value;
     }
+
+    /**
+     * Lines a worker earns wages on: a work log was picked ("0" / empty = None) and a rate was
+     * found (work_wages "0" / empty = none). Every wages page, ledger and balance uses this, so
+     * a receiving saved with work log None never shows or counts wages.
+     *
+     * @param  \Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder  $query  joined to stock_items
+     */
+    public static function whereEarnsWages($query)
+    {
+        return $query->whereNotIn('stock_items.work_logs', ['0', ''])
+            ->whereNotNull('stock_items.work_wages')
+            ->whereNotIn('stock_items.work_wages', ['0', '']);
+    }
 }

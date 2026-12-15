@@ -7,6 +7,7 @@ use App\Models\Stock;
 use App\Support\DeletionImpact;
 use App\Repositories\Concerns\ChecksReferences;
 use App\Models\StockBatch;
+use App\Models\StockItem;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -164,7 +165,7 @@ class StockRepository implements GlobalInterface
                 'employees.employee_no', 'employees.name', 'vendors.vendor_no', 'vendors.fname',
                 'stock_items.quantity', 'stock_items.work_wages'
             )
-            ->where('work_wages', '!=', '0')
+            ->where(fn ($query) => StockItem::whereEarnsWages($query))
             ->orderBy('stocks.stock_date', 'desc')
             ->get();
 
@@ -248,67 +249,58 @@ class StockRepository implements GlobalInterface
         ];
     }
 
+    /** Wages Info page: the worker's wage lines in the month of the record that was opened. */
     public function wagesInfo($id)
     {
-        // For Wagesinfo.blade.php page
         $stockDate = new \DateTime($id['stock_date']);
-        $stocks = Stock::where('stocks.employee_id', $id['employee_id'])
-            ->join('stock_items', 'stocks.stock_id', '=', 'stock_items.stock_id')
-            ->join('product_types', 'product_types.product_type_id', '=', 'stock_items.product_type_id')
-            ->join('products', 'products.product_id', '=', 'product_types.product_id')
-            ->join('heads as shead', 'shead.head_id', '=', 'product_types.size_id')
-            ->join('heads as uhead', 'uhead.head_id', '=', 'products.unit_id')
-            ->join('heads as sthead', 'sthead.head_id', '=', 'stock_items.stage_id')
-            ->where('work_wages', '!=', '0')
-            ->where('stocks.table_name', $id['table_name'])
+
+        return $this->wageLines($id, fn ($query) => $query
             ->whereYear('stocks.stock_date', '=', $stockDate->format('Y'))
-            ->whereMonth('stocks.stock_date', '=', $stockDate->format('m'))
-            ->select('*', 'shead.name as sname', 'sthead.name as stage', 'uhead.name as uname')
-            ->get();
-        foreach ($stocks as $stock) {
-            // Calculate total wages for the stock
-            $quantity = $stock->quantity;
-            $workWages = explode('|', $stock->work_wages);
-            $totalWages = 0;
-            foreach ($workWages as $wage) {
-                $totalWages += round((float) $wage * (float) $quantity, 2);
-            }
-
-            // Add total_wages attribute to stock
-            $stock->total_wages = $totalWages;
-        }
-
-        return $stocks;
+            ->whereMonth('stocks.stock_date', '=', $stockDate->format('m')));
     }
 
+    /** Wages Info page with a date range. */
     public function wagesInfoFilter($id, $dfrom, $dto)
     {
-        // For Wagesinfo.blade.php page
-        $stockDate = new \DateTime($id['stock_date']);
-        $stocks = Stock::where('stocks.employee_id', $id['employee_id'])
+        return $this->wageLines($id, fn ($query) => $query->whereBetween('stocks.stock_date', [$dfrom, $dto]));
+    }
+
+    /**
+     * Received product lines one worker (employee or contractor of $issue) earns wages on, with
+     * total_wages (each work's rate x quantity) and work_names: the works picked on the receiving.
+     * work_logs holds pipe-separated head ids: Product Stages on PTC receivings, Product Costing
+     * heads on older ones, so the names are looked up whatever the head type.
+     */
+    private function wageLines($issue, callable $period)
+    {
+        $stocks = Stock::where('stocks.employee_id', $issue['employee_id'])
             ->join('stock_items', 'stocks.stock_id', '=', 'stock_items.stock_id')
             ->join('product_types', 'product_types.product_type_id', '=', 'stock_items.product_type_id')
             ->join('products', 'products.product_id', '=', 'product_types.product_id')
             ->join('heads as shead', 'shead.head_id', '=', 'product_types.size_id')
             ->join('heads as uhead', 'uhead.head_id', '=', 'products.unit_id')
             ->join('heads as sthead', 'sthead.head_id', '=', 'stock_items.stage_id')
-            ->where('work_wages', '!=', '0')
-            ->where('stocks.table_name', $id['table_name'])
-            ->whereBetween('stocks.stock_date', [$dfrom, $dto])
-            ->select('*', 'shead.name as sname', 'sthead.name as stage', 'uhead.name as uname')
+            ->where('stocks.stock_type', 1)
+            ->where('stocks.table_name', $issue['table_name'])
+            ->where(fn ($query) => StockItem::whereEarnsWages($query))
+            ->tap($period)
+            ->orderBy('stocks.stock_date')
+            ->orderBy('stock_items.stock_item_id')
+            ->select('stocks.stock_id', 'stocks.stock_no', 'stocks.stock_date', 'stock_items.quantity', 'stock_items.work_logs', 'stock_items.work_wages',
+                'products.article_no', 'shead.name as sname', 'sthead.name as stage', 'uhead.name as uname')
             ->get();
 
-        foreach ($stocks as $stock) {
-            // Calculate total wages for the stock
-            $quantity = $stock->quantity;
-            $workWages = explode('|', $stock->work_wages);
-            $totalWages = 0;
-            foreach ($workWages as $wage) {
-                $totalWages += round((float) $wage * (float) $quantity, 2);
-            }
+        $workIds = $stocks->flatMap(fn ($line) => explode('|', (string) $line->work_logs))
+            ->map(fn ($workId) => (int) $workId)->filter()->unique()->values()->all();
+        $workNames = app(HeadRepository::class)->getByIds($workIds)->pluck('name', 'head_id');
 
-            // Add total_wages attribute to stock
-            $stock->total_wages = $totalWages;
+        foreach ($stocks as $stock) {
+            $stock->total_wages = array_sum(array_map(
+                fn ($rate) => round((float) $rate * (float) $stock->quantity, 2),
+                explode('|', (string) $stock->work_wages)
+            ));
+            $stock->work_names = collect(explode('|', (string) $stock->work_logs))
+                ->map(fn ($workId) => $workNames[(int) $workId] ?? null)->filter()->implode(', ');
         }
 
         return $stocks;
