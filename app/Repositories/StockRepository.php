@@ -86,6 +86,7 @@ class StockRepository implements GlobalInterface
             ->join('employees', 'employees.employee_id', '=', 'stocks.employee_id')
             ->select('stock_id', 'stock_no', 'job_no', 'employee_no', 'name', 'stock_date', 'stock_status', 'issue_for')
             ->where('stocks.stock_status', '!=', '1')
+            ->where('stocks.stock_status', '!=', Stock::STATUS_GENERAL_ISSUANCE) // General Issuance has its own returns
             ->orderBy('stocks.created_at', 'desc')
             ->get();
     }
@@ -591,7 +592,7 @@ class StockRepository implements GlobalInterface
     public function documentKind(Stock $stock): ?string
     {
         if ((int) $stock->stock_id === 1 || in_array($stock->table_name, ['delivery', 'delivery_returns', 'mprocess', 'openingStock', 'ptc_release', Stock::TABLE_ADJUSTMENT, Stock::TABLE_PURCHASE_RETURN], true)
-            || (int) $stock->stock_status === Stock::STATUS_DELIVERY) {
+            || in_array((int) $stock->stock_status, [Stock::STATUS_DELIVERY, Stock::STATUS_GENERAL_ISSUANCE], true)) {
             return null;
         }
         if ((int) $stock->is_ptc_master === 1) {

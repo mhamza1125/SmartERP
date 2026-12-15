@@ -109,6 +109,7 @@
                     @endcan
                     @can('access', App\Models\Stock::class)
                         <li><a class="nav-link" href="{{ route('missue') }}">Material Issuance</a></li>
+                        <li><a class="nav-link" href="{{ route('generalIssuance') }}">General Issuance</a></li>
                     @endcan
                 </ul>
             </li>

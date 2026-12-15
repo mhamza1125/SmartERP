@@ -36,6 +36,7 @@ use App\Http\Controllers\VendorController;
 use App\Http\Controllers\DeliveryReturnController;
 use App\Http\Controllers\PackingListController;
 use App\Http\Controllers\StockBatchController;
+use App\Http\Controllers\GeneralIssuanceController;
 use App\Http\Controllers\StockAdjustmentController;
 use Illuminate\Support\Facades\Route;
 
@@ -331,6 +332,22 @@ Route::post('/stock-adjustment', [StockAdjustmentController::class, 'store'])->n
 Route::get('/stock-adjustment/{id}', [StockAdjustmentController::class, 'show'])->name('stockAdjustment.show');
 Route::get('/stock-adjustment/{id}/delete-check', [StockAdjustmentController::class, 'deleteCheck'])->name('stockAdjustment.deleteCheck');
 Route::delete('/stock-adjustment/{id}', [StockAdjustmentController::class, 'destroy'])->name('stockAdjustment.destroy');
+// General issuance: material handed out for any purpose (no PTC / product), and what comes back
+Route::prefix('general-issuance')->name('generalIssuance')->group(function () {
+    Route::get('/', [GeneralIssuanceController::class, 'index']);
+    Route::get('/add', [GeneralIssuanceController::class, 'create'])->name('.add');
+    Route::post('/', [GeneralIssuanceController::class, 'store'])->name('.store');
+    Route::get('/return/{returnId}/delete-check', [GeneralIssuanceController::class, 'returnDeleteCheck'])->name('.return.deleteCheck');
+    Route::delete('/return/{returnId}', [GeneralIssuanceController::class, 'destroyReturn'])->name('.return.destroy');
+    Route::get('/{id}', [GeneralIssuanceController::class, 'show'])->name('.show');
+    Route::get('/{id}/edit', [GeneralIssuanceController::class, 'edit'])->name('.edit');
+    Route::post('/{id}', [GeneralIssuanceController::class, 'update'])->name('.update');
+    Route::get('/{id}/delete-check', [GeneralIssuanceController::class, 'deleteCheck'])->name('.deleteCheck');
+    Route::delete('/{id}', [GeneralIssuanceController::class, 'destroy'])->name('.destroy');
+    Route::get('/{id}/return', [GeneralIssuanceController::class, 'createReturn'])->name('.return.add');
+    Route::post('/{id}/return', [GeneralIssuanceController::class, 'storeReturn'])->name('.return.store');
+});
+Route::get('/print/general-issuance/{id}', [GeneralIssuanceController::class, 'print'])->name('print.generalIssuance');
 Route::get('/stock/material', [StockController::class, 'index'])->defaults('type', 'material')->name('stock.material');
 Route::get('/stock/machine', [StockController::class, 'index'])->defaults('type', 'machine')->name('stock.machine');
 // Stock batches (lots, order reservations)

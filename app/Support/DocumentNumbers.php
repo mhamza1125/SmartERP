@@ -65,6 +65,18 @@ class DocumentNumbers
         return $this->next('stocks', 'stock_no', 'ADJ-'.self::now()->format('ym'), '', 3, $preview);
     }
 
+    /** General issuance (material only, no PTC): GI-{YYMM}{NNN}. */
+    public function nextGeneralIssuanceNo(bool $preview = false): string
+    {
+        return $this->next('stocks', 'stock_no', 'GI-'.self::now()->format('ym'), '', 3, $preview);
+    }
+
+    /** Material returned from a general issuance: GR-{YYMM}{NNN}. */
+    public function nextGeneralReturnNo(bool $preview = false): string
+    {
+        return $this->next('stocks', 'stock_no', 'GR-'.self::now()->format('ym'), '', 3, $preview);
+    }
+
     /** R{n}: the n-th receipt against one (non-PTC) issuance. */
     public function nextIssuanceReceiptNo(int $issueId, bool $preview = false): string
     {

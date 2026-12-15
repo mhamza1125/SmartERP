@@ -162,6 +162,12 @@ Additional domain-specific methods are added per repository beyond these five.
 - `PtcStockRepository::pieceFlow()` + `App\Support\PtcPieceFlow` replay the PTC's documents in stock_id order: a piece is re-worked at a stage when it is issued for a stage it was already issued for, so a piece sent from Stage 3 back to 2 counts as Re-Work at 2 and again at 3 (user-approved). Mixed stock: the pieces that repeat the stage are taken first
 - Printed card (`stageCard`): QTY = first-time pieces, Re-Work = repeated pieces, Rej = every rejection, Pass QTY = pieces that passed, each once. Stage Progress on the PTC page still shows the gross issued / received
 
+### General Issuance (2026-12-15, owner request)
+- Production > General Issuance (`/general-issuance`, `GeneralIssuanceController` / `GeneralIssuanceRepository`): material handed out for any purpose, kept apart from PTC; no product, no stage, no machine, no wages. Worker (employee or contractor, `table_name` employee|vendor, '' + employee_id 0 when nobody) and order are optional; any material may be issued
+- Issue = `stocks` stock_type 2, status 12, `GI-{YYMM}{NNN}`; return ("Receive Back") = stock_type 1, status 12, `issue_id` = issuance, `GR-{YYMM}{NNN}`, at most what is still out per material. Not returned = used. Lines are plain material `stock_items` (product_type_id 0), so the shared material stock formula, the material ledger and D3 cover them
+- Edit: a material already returned cannot be removed or lowered below what came back (D4). Delete: blocked while returns exist; a return cannot be deleted once its material was used again (`stockInRemovalShortfalls`)
+- Kept out of the old /issue paths: `StockRepository::receiveIssue()` and `documentKind()` skip status 12; Activity Log links go to `generalIssuance.show`. Permissions: PTC & Issuances (StockPolicy, `issuances_*`)
+
 ### Batch-Tracked Product Stock (2026-10-14)
 - `stock_batches`: one lot of one product type. `source_type` is one of ptc | purchase | issuance | opening | split | legacy, with `source_id`. `order_id` = reserved for that order; NULL = free.
 - Batch numbers:
@@ -240,6 +246,7 @@ STATUS_PTC_RELEASED        = 8   (PTC stock released to general stock)
 STATUS_PTC_CLOSED          = 9   (PTC closed early, before its end stage)
 STATUS_ADJUSTMENT          = 10  (stock adjustment, table_name stock_adjustments)
 STATUS_RETURN_STAGE        = 11  (purchase return stage-correction pair, table_name purchase_returns)
+STATUS_GENERAL_ISSUANCE    = 12  (General Issuance: type 2 = issue GI-, type 1 = return GR- with issue_id)
 ```
 
 ### Purchase → Stock Flow

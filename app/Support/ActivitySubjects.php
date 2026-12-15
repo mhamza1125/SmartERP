@@ -169,6 +169,7 @@ final class ActivitySubjects
             'ptc.show' => [[Stock::class, 'id']],
             'rstock.show' => [[Stock::class, 'id']],
             'stockAdjustment.show' => [[StockAdjustment::class, 'id'], [Stock::class, 'id']],
+            'generalIssuance.show' => [[Stock::class, 'id']],
             'igroup.show' => [[IGroup::class, 'id']],
             'batch.show' => [[StockBatch::class, 'id']],
             'product.show' => [[Product::class, 'id']],

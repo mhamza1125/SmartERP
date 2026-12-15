@@ -26,6 +26,7 @@ class Stock extends Model
     const STATUS_PTC_CLOSED = 9;    // PTC stopped before its end stage (closed early)
     const STATUS_ADJUSTMENT = 10;   // Stock adjustment (increase = stock_type 1, decrease = 2)
     const STATUS_RETURN_STAGE = 11; // Purchase return taken from another stage (stage correction pair)
+    const STATUS_GENERAL_ISSUANCE = 12; // General issuance (stock_type 2) and its returns (stock_type 1): material only, no PTC
 
     // table_name of a PTC release record (stock_type = 1, ptc_id = PTC master)
     const TABLE_PTC_RELEASE = 'ptc_release';

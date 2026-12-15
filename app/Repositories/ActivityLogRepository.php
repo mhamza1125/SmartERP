@@ -421,6 +421,7 @@ class ActivityLogRepository implements GlobalInterface
                 $record->table_name === 'stock_adjustments' => ['stockAdjustment.show', StockAdjustment::class, $id],
                 (bool) $record->is_ptc_master => ['ptc.show', Stock::class, $id],
                 (bool) $record->ptc_id => ['ptc.show', Stock::class, $record->ptc_id],
+                (int) $record->stock_status === Stock::STATUS_GENERAL_ISSUANCE => ['generalIssuance.show', Stock::class, (int) $record->stock_type === 1 ? $record->issue_id : $id],
                 (int) $record->stock_status === Stock::STATUS_MACHINE_MATERIAL => ['mstock.show', Stock::class, $id],
                 (int) $record->stock_type === 2 && in_array($record->table_name, ['employee', 'vendor'], true) => ['stock.show', Stock::class, $id],
                 (int) $record->stock_type === 1 && (bool) $record->issue_id => ['rstock.show', Stock::class, $id],
