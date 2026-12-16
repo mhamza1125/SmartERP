@@ -116,16 +116,22 @@
             margin-right: 3px;
         }
 
-        .doc-header__rule { height: 3px; background: var(--accent); }
+        /* Thin, light line under the header (was a 3px navy bar that only showed on paper; user
+           2026-12-16). Same on screen and in print. */
+        .doc-header__rule {
+            height: 0;
+            border-bottom: 2px solid #a3afc0;   /* a little bolder (user 2026-12-16); 2px so screens do not round it down to 1px */
+            margin: 0 8mm;   /* lines up with the header / content side margins */
+        }
 
         /* ── 6. Voucher container ────────────────────────────────────────── */
         .doc-body {
-            padding: 3mm 8mm 4mm;
+            padding: 2mm 8mm 4mm;   /* ~7px under the header line (user 2026-12-16; was 3mm) */
         }
 
         /* Page frame: thead/tfoot spacers repeat on every printed page so
            content never runs under the fixed header/footer on page 2+. */
-        .page-frame                { width: 100%; border-collapse: collapse; }
+        .page-frame                { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .page-frame > * > tr > td  { padding: 0; }
         .page-frame__header-space  { height: calc(var(--header-h) + 3mm); }
         .page-frame__footer-space  { height: 8mm; }
@@ -407,11 +413,20 @@
 
         .sign-row--single { justify-content: flex-start; }
 
-        .sign-row__field { white-space: nowrap; }
+        /* Label + line; the lines shrink (up to 55mm each) so they always fit the content width */
+        .sign-row__field {
+            white-space: nowrap;
+            display: flex;
+            align-items: flex-end;
+            flex: 0 1 auto;
+            min-width: 0;
+        }
 
         .sign-row__line {
             display: inline-block;
             width: 55mm;
+            flex: 0 1 55mm;
+            min-width: 20mm;
             border-bottom: 1px solid var(--ink);
             margin-left: 6px;
         }
@@ -523,8 +538,8 @@
 
             .doc-header { position: relative; background: transparent; }
 
-            .doc-header__inner,
-            .doc-header__rule { max-width: 210mm; margin: 0 auto; background: #fff; }
+            .doc-header__inner { max-width: 210mm; margin: 0 auto; background: #fff; }
+            .doc-header__rule  { max-width: calc(210mm - 16mm); margin: 0 auto; }
 
             .page-frame__header-space,
             .page-frame__footer-space { display: none; }

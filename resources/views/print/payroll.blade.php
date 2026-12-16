@@ -14,7 +14,8 @@
 <style>
     @page { size: A4 landscape; margin: 0; }
     @media screen {
-        .doc-body, .doc-header__inner, .doc-header__rule { max-width: 297mm !important; }
+        .doc-body, .doc-header__inner { max-width: 297mm !important; }
+        .doc-header__rule { max-width: calc(297mm - 28mm) !important; }
     }
     .payroll-print { font-size: 8.5px; }
     .payroll-print thead th { font-size: 9px !important; letter-spacing: .04em !important; padding: 4px 4px !important; white-space: normal !important; text-align: center !important; vertical-align: middle; }

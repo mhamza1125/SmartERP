@@ -111,19 +111,26 @@
             margin-right: 3px;
         }
 
+        /* Thin, light line under the header (was a 3px navy bar that only showed on paper; user
+           2026-12-16). Same on screen and in print. */
         .doc-header__rule {
-            height: 3px;
-            background: var(--accent);
+            height: 0;
+            border-bottom: 2px solid #a3afc0;   /* a little bolder (user 2026-12-16); 2px so screens do not round it down to 1px */
+            margin: 0 14mm;   /* lines up with the header / content side margins */
         }
 
         /* ── 6. Content area ─────────────────────────────────────────────── */
+        /* Space between the header line and the content: 3mm (~11px), the same on screen and on every
+           printed page (user 2026-12-16; was 5mm on screen, 8mm in print) */
         .doc-body {
-            padding: 5mm 14mm 8mm;
+            padding: 3mm 14mm 8mm;
         }
 
         /* Page frame: thead/tfoot spacers repeat on every printed page so
            content never runs under the fixed header/footer on page 2+. */
-        .page-frame                { width: 100%; border-collapse: collapse; }
+        /* table-layout fixed: the frame is always exactly the page width, so a wide table can never
+           make the printed page wider than A4 (Chrome would then shrink the whole page). */
+        .page-frame                { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .page-frame > * > tr > td  { padding: 0; }
         .page-frame__header-space  { height: calc(var(--header-h) + 3mm); }
         .page-frame__footer-space  { height: 8mm; }
@@ -273,6 +280,10 @@
             font-weight: 700;
             white-space: nowrap;
         }
+        /* A wide table (many columns) may wrap its headings at the spaces ("MATERIAL / NO") so it
+           fits the content width instead of running into the right margin; single words and the
+           numbers below never break. */
+        .print-table:has(thead th:nth-child(7)) thead th { white-space: normal; }
 
         .print-table thead th.text-right  { text-align: right; }
         .print-table thead th.text-center { text-align: center; }
@@ -642,11 +653,21 @@
 
         .sign-row--single { justify-content: flex-start; }
 
-        .sign-row__field { white-space: nowrap; }
+        /* Label + line; the lines shrink (up to 55mm each) so three of them always fit the
+           content width instead of running into the right margin */
+        .sign-row__field {
+            white-space: nowrap;
+            display: flex;
+            align-items: flex-end;
+            flex: 0 1 auto;
+            min-width: 0;
+        }
 
         .sign-row__line {
             display: inline-block;
             width: 55mm;
+            flex: 0 1 55mm;
+            min-width: 20mm;
             border-bottom: 1px solid var(--ink);
             margin-left: 6px;
         }
@@ -678,13 +699,19 @@
 
         /* ── 20. @media print ───────────────────────────────────────────── */
         @media print {
+            /* No extra body padding: the 14mm side margins come from .doc-body / the header alone,
+               exactly as in the screen preview. (Body padding used to add another 14mm a side in
+               print, pushing the tables inward under the fixed header; user 2026-12-16.) */
             body {
-                padding-right:  14mm             !important;
-                padding-left:   14mm             !important;
+                padding: 0                       !important;
                 background: #fff !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
+
+            /* In print the page-frame spacer (header height + 3mm, repeated on every page) gives
+               the space under the header; the content adds none on top */
+            .doc-body { padding-top: 0 !important; }
 
             .no-print { display: none !important; }
 
@@ -709,8 +736,8 @@
 
             .doc-header { position: relative; background: transparent; }
 
-            .doc-header__inner,
-            .doc-header__rule { max-width: 210mm; margin: 0 auto; background: #fff; }
+            .doc-header__inner { max-width: 210mm; margin: 0 auto; background: #fff; }
+            .doc-header__rule  { max-width: calc(210mm - 28mm); margin: 0 auto; }
 
             .page-frame__header-space,
             .page-frame__footer-space { display: none; }
