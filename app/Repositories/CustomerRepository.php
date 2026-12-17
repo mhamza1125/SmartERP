@@ -31,20 +31,19 @@ class CustomerRepository implements GlobalInterface
 
     public function refNo()
     {
-        $lastCustomer = Customer::all()->sortByDesc(function ($customer) {
-            return intval(substr($customer->customer_no, 2)); // skip "CU"
-        })->first();
-        $lastNumber = $lastCustomer ? intval(substr($lastCustomer->customer_no, 2)) : 0;
-        
-        return 'CU' . str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);        
+        // CU{NNNN}: highest + 1; locked inside a save, a preview otherwise
+        return (new \App\Support\DocumentNumbers())->nextCustomerNo(\Illuminate\Support\Facades\DB::transactionLevel() === 0);
     }
 
+    /** The customer number is assigned here (under a lock), never taken from the form. */
     public function store(array $data)
     {
-        $data['created_by'] = auth()->id();
-        $store = Customer::create($data);
+        return \App\Support\DocumentNumbers::saving(function () use ($data) {
+            $data['customer_no'] = (new \App\Support\DocumentNumbers())->nextCustomerNo();
+            $data['created_by'] = auth()->id();
 
-        return $store->customer_id;
+            return Customer::create($data)->customer_id;
+        });
     }
 
     public function update($id, array $data)

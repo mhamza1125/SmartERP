@@ -115,7 +115,7 @@ class OrderController extends Controller
         $prices = $request->input('price');
         $quantities = $request->input('quantity');
         // Header and lines are saved together or not at all
-        $getId = DB::transaction(function () use ($validatedData, $products, $stages, $prices, $quantities) {
+        $getId = \App\Support\DocumentNumbers::saving(function () use ($validatedData, $products, $stages, $prices, $quantities) {
             // Job number (and the order number when left empty) taken under a lock in this transaction
             $validatedData['job_no'] = $this->generateJobNumber($validatedData['customer_id']);
             $getId = $this->orderRepository->store($validatedData);

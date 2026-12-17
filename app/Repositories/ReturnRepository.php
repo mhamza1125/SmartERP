@@ -35,12 +35,15 @@ class ReturnRepository implements GlobalInterface
             ->first();
     }
 
+    /**
+     * Return{n}-{receive_no}: the receiving's highest return number + 1 (never a count). Locked
+     * inside a save, a preview otherwise.
+     */
     public function refNo($id)
     {
-        $yearMonth = Carbon::now()->format('ym');
-        $count = Returns::where('receive_id', $id)->count();
+        $receiveNo = (string) DB::table('receives')->where('receive_id', $id)->value('receive_no');
 
-        return 'Return'.$count + 1;
+        return (new \App\Support\DocumentNumbers())->nextPurchaseReturnNo($receiveNo, DB::transactionLevel() === 0);
     }
 
     public function returned($id)
@@ -52,12 +55,15 @@ class ReturnRepository implements GlobalInterface
             ->get();
     }
 
+    /** The return number is assigned here (under a lock), never taken from the form. */
     public function store(array $data)
     {
-        $data['created_by'] = auth()->id();
-        $store = Returns::create($data);
+        return \App\Support\DocumentNumbers::saving(function () use ($data) {
+            $data['return_no'] = $this->refNo($data['receive_id']);
+            $data['created_by'] = auth()->id();
 
-        return $store->return_id;
+            return Returns::create($data)->return_id;
+        });
     }
 
     public function update($id, array $data)

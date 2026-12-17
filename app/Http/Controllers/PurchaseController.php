@@ -154,7 +154,7 @@ class PurchaseController extends Controller
         $prices = $request->input('price');
         $quantities = $request->input('quantity');
         // Header and lines are saved together or not at all
-        $getId = DB::transaction(function () use ($validatedData, $materials, $products, $stages, $prices, $quantities) {
+        $getId = \App\Support\DocumentNumbers::saving(function () use ($validatedData, $materials, $products, $stages, $prices, $quantities) {
             $getId = $this->purchaseRepository->store(array_intersect_key($validatedData, array_flip(array_merge(self::EDITABLE_HEADER, ['purchase_no', 'purchase_type']))));
             $this->storePI($getId, $materials, $products, $stages, $prices, $quantities);
 

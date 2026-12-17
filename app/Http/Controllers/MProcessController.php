@@ -110,7 +110,7 @@ class MProcessController extends Controller
         }
         // One transaction; the raw material sent out may not go below 0 (row lock, then check)
         try {
-            $getId = DB::transaction(function () use ($validatedData) {
+            $getId = \App\Support\DocumentNumbers::saving(function () use ($validatedData) {
                 $this->stockItemRepository->lockMaterials((array) ($validatedData['amaterial_id'] ?? []));
                 $getId = $this->purchaseRepository->store($validatedData);
                 $stockIds = $this->storeAll($getId, $validatedData);

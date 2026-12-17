@@ -31,19 +31,19 @@ class MachineRepository implements GlobalInterface
 
     public function refNo()
     {
-        $lastMachine = Machine::all()->sortByDesc(function ($machine) {
-            return intval(substr($machine->machine_no, 1));
-        })->first();
-
-        $lastNumber = $lastMachine ? intval(substr($lastMachine->machine_no, 1)) : 0;
-
-        return 'M'.str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
+        // M{NNNN} (machines): highest + 1; locked inside a save, a preview otherwise
+        return (new \App\Support\DocumentNumbers())->nextMachineNo(\Illuminate\Support\Facades\DB::transactionLevel() === 0);
     }
 
+    /** The machine number is assigned here (under a lock), never taken from the form. */
     public function store(array $data)
     {
-        $data['created_by'] = auth()->id();
-        $store = Machine::create($data);
+        return \App\Support\DocumentNumbers::saving(function () use ($data) {
+            $data['machine_no'] = (new \App\Support\DocumentNumbers())->nextMachineNo();
+            $data['created_by'] = auth()->id();
+
+            return Machine::create($data)->machine_id;
+        });
     }
 
     public function update($id, array $data)

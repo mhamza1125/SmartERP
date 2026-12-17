@@ -1408,12 +1408,8 @@ class PtcStockRepository implements GlobalInterface
      */
     private function releaseRefNo(Stock $ptc): string
     {
-        $seq = Stock::where('ptc_id', $ptc->stock_id)->where('stock_status', Stock::STATUS_PTC_RELEASED)->count() + 1;
-        do {
-            $releaseNo = $ptc->stock_no.'-REL'.$seq++;
-        } while (Stock::where('stock_no', $releaseNo)->exists());
-
-        return $releaseNo;
+        // Highest release number of this PTC + 1 (never a count)
+        return (new \App\Support\DocumentNumbers())->nextPtcReleaseNo((string) $ptc->stock_no, DB::transactionLevel() === 0);
     }
 
     private function round($value): float

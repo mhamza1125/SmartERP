@@ -93,7 +93,7 @@ class ReturnController extends Controller
         }
 
         try {
-            $getId = DB::transaction(function () use ($request, $validatedData, $rid, $quantities, $remarks) {
+            $getId = \App\Support\DocumentNumbers::saving(function () use ($request, $validatedData, $rid, $quantities, $remarks) {
                 $choices = $this->returnRepository->stageChoices($request->input());
                 $getId = $this->returnRepository->store($validatedData);
                 $this->storeRM($getId, $rid, $quantities, $remarks, $choices);

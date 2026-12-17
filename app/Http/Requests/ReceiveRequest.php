@@ -20,7 +20,7 @@ class ReceiveRequest extends FormRequest
     public function rules(): array
     {
         return array_merge([
-            'receive_no' => 'required|string|max:255|unique:receives,receive_no',
+            'receive_no' => 'nullable|string|max:255', // a preview only: the number is assigned on save (ReceiveRepository::store)
             'purchase_id' => 'required|integer|exists:purchases,purchase_id',
             'receive_date' => 'required|date',
             'description' => 'nullable|string',

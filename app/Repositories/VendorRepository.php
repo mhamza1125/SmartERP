@@ -189,28 +189,28 @@ class VendorRepository implements GlobalInterface
         return implode(', ', $types);
     }
 
+    /** V{NNNN} (vendors): highest + 1; locked inside a save, a preview otherwise. */
     public function refNo()
     {
-        $lastVendor = Vendor::where('vendor_no', 'like', 'V%')->max('vendor_no');
-        $lastNumber = $lastVendor ? intval(substr($lastVendor, 1)) : 0;
-
-        return 'V'.str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
+        return (new \App\Support\DocumentNumbers())->nextVendorNo(DB::transactionLevel() === 0);
     }
 
+    /** C{NNNN} (contractors): highest + 1; locked inside a save, a preview otherwise. */
     public function refNo2()
     {
-        $lastVendor = Vendor::where('vendor_no', 'like', 'C%')->max('vendor_no');
-        $lastNumber = $lastVendor ? intval(substr($lastVendor, 1)) : 0;
-
-        return 'C'.str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
+        return (new \App\Support\DocumentNumbers())->nextContractorNo(DB::transactionLevel() === 0);
     }
 
+    /** The vendor / contractor number is assigned here (under a lock), never taken from the form. */
     public function store(array $data)
     {
-        $data['created_by'] = auth()->id();
-        $store = Vendor::create($data);
+        return \App\Support\DocumentNumbers::saving(function () use ($data) {
+            $numbers = new \App\Support\DocumentNumbers();
+            $data['vendor_no'] = (string) ($data['vendor_type'] ?? '0') === '1' ? $numbers->nextContractorNo() : $numbers->nextVendorNo();
+            $data['created_by'] = auth()->id();
 
-        return $store->vendor_id;
+            return Vendor::create($data)->vendor_id;
+        });
     }
 
     public function update($id, array $data)

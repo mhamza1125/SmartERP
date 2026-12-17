@@ -20,7 +20,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Return No</label>
-                    <input type="text" class="form-control" name="return_no" required value="{{$count}}-{{$receive['receive_no']}}" readonly>
+                    <input type="text" class="form-control" name="return_no" required value="{{$count}}" readonly>
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Return No</div>
                   </div>

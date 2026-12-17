@@ -67,20 +67,19 @@ class EmployeeRepository implements GlobalInterface
 
     public function refNo()
     {
-        $lastEmployee = Employee::all()->sortByDesc(function ($employee) {
-            return intval(substr($employee->employee_no, 1));
-        })->first();
-        $lastNumber = $lastEmployee ? intval(substr($lastEmployee->employee_no, 1)) : 0;
-
-        return 'E'.str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
+        // E{NNNN}: highest + 1; locked inside a save, a preview otherwise
+        return (new \App\Support\DocumentNumbers())->nextEmployeeNo(\Illuminate\Support\Facades\DB::transactionLevel() === 0);
     }
 
+    /** The employee number is assigned here (under a lock), never taken from the form. */
     public function store(array $data)
     {
-        $data['created_by'] = auth()->id();
-        $store = Employee::create($data);
+        return \App\Support\DocumentNumbers::saving(function () use ($data) {
+            $data['employee_no'] = (new \App\Support\DocumentNumbers())->nextEmployeeNo();
+            $data['created_by'] = auth()->id();
 
-        return $store->employee_id;
+            return Employee::create($data)->employee_id;
+        });
     }
 
     public function update($id, array $data)

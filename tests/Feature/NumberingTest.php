@@ -131,4 +131,127 @@ class NumberingTest extends TestCase
         $this->assertCount(2, $last->unique());
         $this->assertNotContains('TYPED-BY-USER', $last->all());
     }
+
+    private function purchasePost(string $typedNo)
+    {
+        $material = (int) DB::table('materials')->where('material_type_id', '!=', 101)->orderBy('material_id')->value('material_id');
+
+        return $this->post(route('purchase.store'), [
+            'purchase_no' => $typedNo, 'purchase_type' => 'material', 'order_id' => 0,
+            'vendor_id' => (int) DB::table('vendors')->where('vendor_no', 'like', 'V%')->value('vendor_id'),
+            'purchase_date' => '2026-01-01', 'require_date' => '2026-01-05', 'description' => 'numbering',
+            'material_id' => [$material], 'product_type_id' => [0], 'product_stage_id' => [0], 'quantity' => [1], 'price' => [1], 'total' => [1],
+        ]);
+    }
+
+    public function test_a_deleted_purchase_never_makes_the_next_number_repeat_one_that_exists(): void
+    {
+        // The bug of 2026-12-17: P{YYMM} + (purchases this month + 1). Two purchases this month,
+        // the first deleted: the count gave the second one's number again (duplicate entry).
+        $ym = DocumentNumbers::now()->format('ym');
+        DB::table('purchases')->where('purchase_no', 'like', "P{$ym}%")->update(['purchase_no' => DB::raw("CONCAT('OLD-', purchase_id)")]);
+        $this->purchasePost('typed')->assertSessionHasNoErrors()->assertSessionMissing('fails');
+        $this->purchasePost('typed')->assertSessionHasNoErrors()->assertSessionMissing('fails');
+        $made = DB::table('purchases')->where('purchase_no', 'like', "P{$ym}%")->orderBy('purchase_id')->pluck('purchase_no', 'purchase_id');
+        $this->assertSame(["P{$ym}001", "P{$ym}002"], $made->values()->all(), 'the typed number is ignored: the server assigns it');
+
+        DB::table('purchase_items')->where('purchase_id', $made->keys()->first())->delete();
+        DB::table('purchases')->where('purchase_id', $made->keys()->first())->delete();
+
+        // the form still shows a preview; the save takes the highest + 1 again
+        $this->get(route('purchase.add'))->assertOk()->assertSee("P{$ym}003");
+        $this->purchasePost("P{$ym}002")->assertSessionHasNoErrors()->assertSessionMissing('fails');
+        $this->assertSame("P{$ym}003", DB::table('purchases')->orderByDesc('purchase_id')->value('purchase_no'));
+    }
+
+    public function test_receiving_and_return_numbers_follow_the_highest_number_of_their_purchase(): void
+    {
+        $purchaseId = DB::table('purchases')->insertGetId(['purchase_no' => 'ZZN-'.uniqid(), 'purchase_type' => 'material', 'order_id' => 0,
+            'vendor_id' => (int) DB::table('vendors')->value('vendor_id'), 'purchase_date' => '2026-01-01', 'require_date' => '2026-01-01', 'created_by' => 1]);
+        $purchaseNo = DB::table('purchases')->where('purchase_id', $purchaseId)->value('purchase_no');
+        // R1 deleted, R2 left: a count of 1 gave R2 again
+        $receiveId = DB::table('receives')->insertGetId(['receive_no' => "R2-{$purchaseNo}", 'purchase_id' => $purchaseId, 'receive_date' => '2026-01-02', 'created_by' => 1]);
+
+        $receives = app(\App\Repositories\ReceiveRepository::class);
+        $this->assertSame("R3-{$purchaseNo}", $receives->refNo($purchaseId));
+        $newId = $receives->store(['receive_no' => "R2-{$purchaseNo}", 'purchase_id' => $purchaseId, 'receive_date' => '2026-01-03']);
+        $this->assertSame("R3-{$purchaseNo}", DB::table('receives')->where('receive_id', $newId)->value('receive_no'));
+
+        DB::table('returns')->insert(['return_no' => "Return2-R2-{$purchaseNo}", 'receive_id' => $receiveId, 'return_date' => '2026-01-04', 'created_by' => 1]);
+        $returns = app(\App\Repositories\ReturnRepository::class);
+        $this->assertSame("Return3-R2-{$purchaseNo}", $returns->refNo($receiveId));
+        $returnId = $returns->store(['return_no' => "Return2-R2-{$purchaseNo}", 'receive_id' => $receiveId, 'return_date' => '2026-01-05']);
+        $this->assertSame("Return3-R2-{$purchaseNo}", DB::table('returns')->where('return_id', $returnId)->value('return_no'));
+    }
+
+    /** Copies an existing row (any table) with a number that already exists, through the repository. */
+    private function storeCopy(string $table, string $key, string $column, object $repository, array $override = []): array
+    {
+        $row = (array) DB::table($table)->where($column, 'like', ($override['__like'] ?? '%'))->orderByDesc($key)->first();
+        if (! $row) {
+            $this->markTestSkipped("needs a row in {$table}");
+        }
+        unset($override['__like']);
+        $taken = $row[$column];
+        foreach ([$key, 'created_at', 'updated_at', 'deleted_at'] as $drop) {
+            unset($row[$drop]);
+        }
+        $id = $repository->store(array_merge($row, $override, [$column => $taken]));
+        $id = $id ?: DB::table($table)->max($key);
+
+        return [$taken, DB::table($table)->where($key, $id)->value($column)];
+    }
+
+    public function test_party_and_item_numbers_are_assigned_on_save_as_the_highest_plus_one(): void
+    {
+        $numbers = new DocumentNumbers();
+        foreach ([
+            ['customers', 'customer_id', 'customer_no', \App\Repositories\CustomerRepository::class, 'CU', [], fn () => $numbers->nextCustomerNo()],
+            ['employees', 'employee_id', 'employee_no', \App\Repositories\EmployeeRepository::class, 'E', [], fn () => $numbers->nextEmployeeNo()],
+            ['vendors', 'vendor_id', 'vendor_no', \App\Repositories\VendorRepository::class, 'V', ['__like' => 'V%', 'vendor_type' => '0'], fn () => $numbers->nextVendorNo()],
+            ['vendors', 'vendor_id', 'vendor_no', \App\Repositories\VendorRepository::class, 'C', ['__like' => 'C%', 'vendor_type' => '1'], fn () => $numbers->nextContractorNo()],
+            ['materials', 'material_id', 'material_no', \App\Repositories\MaterialRepository::class, 'M', [], fn () => $numbers->nextMaterialNo()],
+            ['machines', 'machine_id', 'machine_no', \App\Repositories\MachineRepository::class, 'M', [], fn () => $numbers->nextMachineNo()],
+        ] as [$table, $key, $column, $repositoryClass, $prefix, $override, $next]) {
+            // a gap in the series (a deleted record) and a count far below the highest number
+            $highestId = DB::table($table)->where($column, 'like', $prefix.'%')->orderByDesc($key)->value($key);
+            if (! $highestId) {
+                continue; // no record of this series in the test data
+            }
+            DB::table($table)->where($key, $highestId)->update([$column => $prefix.'9990']);
+            $this->assertSame($prefix.'9991', $next(), "{$table}: highest + 1");
+
+            [$taken, $saved] = $this->storeCopy($table, $key, $column, app($repositoryClass), $override);
+            $this->assertNotSame($taken, $saved, "{$table}: the number on the form is not trusted");
+            $this->assertSame($prefix.'9991', $saved, "{$table}: saved as the highest + 1");
+            $this->assertSame(1, DB::table($table)->where($column, $saved)->count(), "{$table}: unique");
+        }
+    }
+
+    public function test_delivery_return_and_ptc_document_numbers_follow_the_highest_number(): void
+    {
+        $numbers = new DocumentNumbers();
+        DB::transaction(function () use ($numbers) {
+            $ym = DocumentNumbers::now()->format('ym');
+            $delivery = DB::table('deliveries')->value('delivery_id');
+            if ($delivery) {
+                DB::table('delivery_returns')->where('return_no', 'like', "DR-{$ym}-%")->update(['return_no' => DB::raw("CONCAT('OLD-', delivery_return_id)")]);
+                $this->assertSame("DR-{$ym}-001", $numbers->nextDeliveryReturnNo());
+                DB::table('delivery_returns')->insert(['delivery_id' => $delivery, 'return_no' => "DR-{$ym}-004", 'return_date' => '2026-01-01', 'created_by' => 1]);
+                $this->assertSame("DR-{$ym}-005", $numbers->nextDeliveryReturnNo(), 'one series for all deliveries, highest + 1');
+            }
+
+            $stock = fn (string $no) => DB::table('stocks')->insert(['stock_no' => $no, 'order_id' => 0, 'table_name' => 'employee', 'employee_id' => 0,
+                'stock_type' => 2, 'stock_date' => '2026-01-01', 'stock_status' => 0, 'created_by' => 1]);
+            // PTC 9912777: issuance 005 left after 001-004 were deleted; its receipts and releases do not count as issuances
+            foreach (['9912777-005', '9912777-R3-I005', '9912777-REL2', 'R4-I9912777'] as $no) {
+                $stock($no);
+            }
+            $this->assertSame('9912777-006', $numbers->nextPtcIssuanceNo('9912777'));
+            $this->assertSame('9912777-R4-I005', $numbers->nextPtcReceiptNo('9912777-', '005'));
+            $this->assertSame('9912777-R1-I006', $numbers->nextPtcReceiptNo('9912777-', '006'));
+            $this->assertSame('R5-I9912777', $numbers->nextPtcReceiptNo('', '9912777'));
+            $this->assertSame('9912777-REL3', $numbers->nextPtcReleaseNo('9912777'));
+        });
+    }
 }

@@ -365,16 +365,8 @@ class StockRepository implements GlobalInterface
     {
         $ptcNo = Stock::where('stock_id', $ptcId)->value('stock_no');
 
-        // Count existing issuances for this PTC (excluding the initial master issuance)
-        $seq = Stock::where('ptc_id', $ptcId)
-            ->where('stock_type', 2)
-            ->count() + 1;
-
-        do {
-            $issueNo = $ptcNo . '-' . str_pad($seq++, 3, '0', STR_PAD_LEFT);
-        } while (Stock::where('stock_no', $issueNo)->exists());
-
-        return $issueNo;
+        // Highest issuance number of this PTC + 1 (never a count: a deleted issuance made a count repeat)
+        return (new \App\Support\DocumentNumbers())->nextPtcIssuanceNo((string) $ptcNo, DB::transactionLevel() === 0);
     }
 
     /**
@@ -396,16 +388,8 @@ class StockRepository implements GlobalInterface
             $issuanceNo = Stock::ptcDisplayNo($issuance->stock_no, $ptcNo);
         }
 
-        // Count existing receivings for this issuance
-        $seq = Stock::where('issue_id', $issueId)
-            ->where('stock_type', 1)
-            ->count() + 1;
-
-        do {
-            $receiveNo = $prefix . 'R' . $seq++ . '-I' . $issuanceNo;
-        } while (Stock::where('stock_no', $receiveNo)->exists());
-
-        return $receiveNo;
+        // Highest receiving number of this issuance + 1 (never a count)
+        return (new \App\Support\DocumentNumbers())->nextPtcReceiptNo($prefix, (string) $issuanceNo, DB::transactionLevel() === 0);
     }
 
     /**

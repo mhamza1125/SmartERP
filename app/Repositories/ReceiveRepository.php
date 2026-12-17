@@ -59,20 +59,26 @@ class ReceiveRepository implements GlobalInterface
             ->orderBy('receives.created_at', 'desc')->get();
     }
 
+    /**
+     * R{n}-{purchase_no}: the purchase's highest receiving number + 1 (never a count: after a
+     * deletion a count repeated an existing number). Locked inside a save, a preview otherwise.
+     */
     public function refNo($id)
     {
-        $yearMonth = Carbon::now()->format('ym');
-        $count = Receive::where('purchase_id', $id)->count();
+        $purchaseNo = (string) DB::table('purchases')->where('purchase_id', $id)->value('purchase_no');
 
-        return 'R'.$count + 1;
+        return (new \App\Support\DocumentNumbers())->nextReceiveNo($purchaseNo, DB::transactionLevel() === 0);
     }
 
+    /** The receiving number is assigned here (under a lock), never taken from the form. */
     public function store(array $data)
     {
-        $data['created_by'] = auth()->id();
-        $store = Receive::create($data);
+        return \App\Support\DocumentNumbers::saving(function () use ($data) {
+            $data['receive_no'] = $this->refNo($data['purchase_id']);
+            $data['created_by'] = auth()->id();
 
-        return $store->receive_id;
+            return Receive::create($data)->receive_id;
+        });
     }
 
     public function update($id, array $data)
@@ -106,7 +112,7 @@ class ReceiveRepository implements GlobalInterface
      */
     public function saveReceipt(?int $receiveId, array $data): int
     {
-        return DB::transaction(function () use ($receiveId, $data) {
+        return \App\Support\DocumentNumbers::saving(function () use ($receiveId, $data) {
             $receive = $receiveId ? Receive::findOrFail($receiveId) : null;
             $purchaseId = (int) ($receive->purchase_id ?? $data['purchase_id']);
 

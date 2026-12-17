@@ -75,7 +75,7 @@ class MaterialController extends Controller
     {
         $this->authorize('create', Material::class);
         $validatedData = $request->validated();
-        $getId = DB::transaction(function () use ($validatedData) {
+        $getId = \App\Support\DocumentNumbers::saving(function () use ($validatedData) {
             $getId = $this->materialRepository->store($validatedData);
             $this->stockItemRepository->setMaterialOpeningStock($getId, (float) $validatedData['quantity']);
 

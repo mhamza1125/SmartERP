@@ -101,28 +101,28 @@ class DeliveryReturnController extends Controller
             return redirect()->back()->with(['fails' => 'Please specify quantities to return'])->withInput();
         }
 
-        DB::beginTransaction();
-        
         try {
-            // Store delivery return
-            $returnId = $this->deliveryReturnRepository->store($validatedData);
-            
-            // Store return items and adjust stock
-            $stockItemIds = $request->input('stock_item_id');
-            $returnQuantities = $request->input('return_quantity');
-            $reasons = $request->input('reason');
-            
-            $this->storeReturnItems($returnId, $stockItemIds, $returnQuantities, $reasons);
-            
-            // Create stock adjustment entries (pass returnId so the stock can be reversed on update)
-            $this->adjustStock($validatedData['delivery_id'], $stockItemIds, $returnQuantities, $returnId);
-            
-            DB::commit();
-            
+            // One transaction; the return number is assigned here (highest + 1 under a lock), not
+            // taken from the form, and the save is retried with a fresh number on a clash
+            $returnId = \App\Support\DocumentNumbers::saving(function () use ($request, $validatedData) {
+                $validatedData['return_no'] = $this->generateReturnNo($validatedData['delivery_id']);
+                $returnId = $this->deliveryReturnRepository->store($validatedData);
+
+                // Store return items and adjust stock
+                $stockItemIds = $request->input('stock_item_id');
+                $returnQuantities = $request->input('return_quantity');
+                $reasons = $request->input('reason');
+
+                $this->storeReturnItems($returnId, $stockItemIds, $returnQuantities, $reasons);
+
+                // Create stock adjustment entries (pass returnId so the stock can be reversed on update)
+                $this->adjustStock($validatedData['delivery_id'], $stockItemIds, $returnQuantities, $returnId);
+
+                return $returnId;
+            });
+
             return redirect()->route('delivery-return.show', $returnId)->with('success', 'Return processed successfully');
-            
         } catch (\Exception $e) {
-            DB::rollback();
             return redirect()->back()->with(['fails' => 'Error processing return: ' . $e->getMessage()])->withInput();
         }
     }
@@ -307,12 +307,14 @@ class DeliveryReturnController extends Controller
         }
     }
 
+    /**
+     * DR-{YYMM}-{NNN}: highest delivery return number of the month (Asia/Karachi) + 1 across all
+     * deliveries (it was a count per delivery, so two deliveries got the same number and a deletion
+     * repeated one). Locked inside a save, a preview otherwise.
+     */
     private function generateReturnNo($deliveryId)
     {
-        $yearMonth = Carbon::now()->format('ym');
-        $count = DB::table('delivery_returns')->where('delivery_id', $deliveryId)->count();
-
-        return 'DR-' . $yearMonth . '-' . str_pad($count + 1, 3, '0', STR_PAD_LEFT);
+        return (new \App\Support\DocumentNumbers())->nextDeliveryReturnNo(DB::transactionLevel() === 0);
     }
 
     private function isMultiOrderDelivery($delivery)

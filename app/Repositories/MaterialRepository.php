@@ -59,13 +59,8 @@ class MaterialRepository implements GlobalInterface
 
     public function refNo()
     {
-        $lastMaterial = Material::all()->sortByDesc(function ($material) {
-            return intval(substr($material->material_no, 1));
-        })->first();
-
-        $lastNumber = $lastMaterial ? intval(substr($lastMaterial->material_no, 1)) : 0;
-
-        return 'M'.str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
+        // M{NNNN} (materials): highest + 1; locked inside a save, a preview otherwise
+        return (new \App\Support\DocumentNumbers())->nextMaterialNo(\Illuminate\Support\Facades\DB::transactionLevel() === 0);
     }
 
     public function getMaterial($id)
@@ -204,14 +199,18 @@ class MaterialRepository implements GlobalInterface
     {
         // The material forms no longer take a price (2026-11-22): prices are set per vendor
         // (Vendor Prices). cprice = last purchase price, 0 until the first purchase.
-        $data['cprice'] = $data['cprice'] ?? 0;
-        $data['created_by'] = auth()->id();
-        $store = Material::create($data);
-        if ((float) $store->cprice > 0) {
-            $this->logPrice($store->material_id, $store->cprice, $store->vendor_id, MaterialPriceLog::SOURCE_OPENING);
-        }
+        // The material number is assigned here (under a lock), never taken from the form.
+        return \App\Support\DocumentNumbers::saving(function () use ($data) {
+            $data['material_no'] = (new \App\Support\DocumentNumbers())->nextMaterialNo();
+            $data['cprice'] = $data['cprice'] ?? 0;
+            $data['created_by'] = auth()->id();
+            $store = Material::create($data);
+            if ((float) $store->cprice > 0) {
+                $this->logPrice($store->material_id, $store->cprice, $store->vendor_id, MaterialPriceLog::SOURCE_OPENING);
+            }
 
-        return $store->material_id;
+            return $store->material_id;
+        });
     }
 
     /**

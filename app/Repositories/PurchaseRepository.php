@@ -136,22 +136,24 @@ class PurchaseRepository implements GlobalInterface
             ->orderBy('purchases.created_at', 'desc')->get();
     }
 
+    /**
+     * P{YYMM}{NNN}: highest purchase number of the month (Asia/Karachi) + 1, never a count (a count
+     * repeated an existing number after a purchase was deleted). Locked inside a save, a preview otherwise.
+     */
     public function refNo()
     {
-        $yearMonth = Carbon::now()->format('ym');
-        $count = Purchase::whereMonth('created_at', Carbon::now()->month)
-            ->whereYear('created_at', Carbon::now()->year)->count();
-        $threeDigitNumber = str_pad($count + 1, 3, '0', STR_PAD_LEFT);
-
-        return 'P'.$yearMonth.$threeDigitNumber;
+        return (new \App\Support\DocumentNumbers())->nextPurchaseNo(DB::transactionLevel() === 0);
     }
 
+    /** The purchase number is assigned here (under a lock), never taken from the form. */
     public function store(array $data)
     {
-        $data['created_by'] = auth()->id();
-        $store = Purchase::create($data);
+        return \App\Support\DocumentNumbers::saving(function () use ($data) {
+            $data['purchase_no'] = (new \App\Support\DocumentNumbers())->nextPurchaseNo();
+            $data['created_by'] = auth()->id();
 
-        return $store->purchase_id;
+            return Purchase::create($data)->purchase_id;
+        });
     }
 
     public function update($id, array $data)
