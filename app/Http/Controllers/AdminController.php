@@ -25,7 +25,8 @@ class AdminController extends Controller
 
     public function index()
     {
-        return view('dashboard');
+        // The dashboard view needs DashboardController's data; rendered here without it, it crashed
+        return redirect()->route('dashboard');
     }
 
     public function user()

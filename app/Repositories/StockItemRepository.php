@@ -432,6 +432,47 @@ class StockItemRepository implements GlobalInterface
     }
 
     /**
+     * Add Group Issuance page: per active issuance group, how many groups the current stock allows
+     * ([igroup_id => ['max_issuable' => n]]): the lowest of stock / quantity per group over the
+     * group's lines, materials from stock() and products (size + stage) from pStock(), the same
+     * figures as the stock pages. Rounded down to 2 decimals, never below 0.
+     */
+    public function gstock(): array
+    {
+        $materials = [];
+        foreach ($this->stock() as $row) {
+            $materials[(int) $row->material_id] = (float) ($row->total_received + $row->stockIn - $row->stockOut - $row->total_returned);
+        }
+        $products = [];
+        foreach ($this->pStock() as $row) {
+            $products[(int) $row->product_type_id.'-'.(int) $row->stage_id] = (float) ($row->stockIn - $row->stockOut);
+        }
+
+        $items = DB::table('igroup_items')
+            ->join('igroups', 'igroups.igroup_id', '=', 'igroup_items.igroup_id')
+            ->where('igroups.igroup_status', '1')
+            ->get(['igroup_items.igroup_id', 'igroup_items.material_id', 'igroup_items.product_type_id', 'igroup_items.stage_id', 'igroup_items.quantity']);
+
+        $result = [];
+        foreach ($items->groupBy('igroup_id') as $igroupId => $lines) {
+            $max = null;
+            foreach ($lines as $line) {
+                if ((float) $line->quantity <= 0) {
+                    continue;
+                }
+                $available = (int) $line->material_id
+                    ? ($materials[(int) $line->material_id] ?? 0.0)
+                    : ($products[(int) $line->product_type_id.'-'.(int) $line->stage_id] ?? 0.0);
+                $groups = $available / (float) $line->quantity;
+                $max = $max === null ? $groups : min($max, $groups);
+            }
+            $result[(int) $igroupId] = ['max_issuable' => max(0, floor(round(($max ?? 0) * 100, 6)) / 100)];
+        }
+
+        return $result;
+    }
+
+    /**
      * Current stock of one material: the same figure the /stock/material page shows
      * (approved received - returned + stock in - stock out, opening stock included).
      */

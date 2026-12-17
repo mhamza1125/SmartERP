@@ -94,7 +94,7 @@ class OptionalUploadTest extends TestCase
         $this->post(route('material.store'), $fields + ['image' => [$this->png()]])
             ->assertSessionHasNoErrors();
 
-        $id = Material::where('material_no', $fields['material_no'])->value('material_id');
+        $id = Material::max('material_id'); // the number is assigned on save, not taken from the form
         $row = DB::table('images')->where('table_name', 'materials')->where('table_id', $id)->first();
         $this->assertNotNull($row, 'image row saved');
         $this->stored[] = $row->image;

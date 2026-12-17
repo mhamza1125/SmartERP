@@ -237,7 +237,7 @@ class NumberingTest extends TestCase
             if ($delivery) {
                 DB::table('delivery_returns')->where('return_no', 'like', "DR-{$ym}-%")->update(['return_no' => DB::raw("CONCAT('OLD-', delivery_return_id)")]);
                 $this->assertSame("DR-{$ym}-001", $numbers->nextDeliveryReturnNo());
-                DB::table('delivery_returns')->insert(['delivery_id' => $delivery, 'return_no' => "DR-{$ym}-004", 'return_date' => '2026-01-01', 'created_by' => 1]);
+                DB::table('delivery_returns')->insert(['delivery_id' => $delivery, 'return_no' => "DR-{$ym}-004", 'return_date' => '2026-01-01', 'return_reason' => 'test', 'created_by' => 1]);
                 $this->assertSame("DR-{$ym}-005", $numbers->nextDeliveryReturnNo(), 'one series for all deliveries, highest + 1');
             }
 

@@ -115,7 +115,7 @@ class RolePermissionScenariosTest extends TestCase
 
         $this->get(route('customer.add'))->assertOk();
         $this->post(route('customer.store'), $this->customerForm())->assertRedirect();
-        $customer = Customer::where('customer_no', 'CUSCN')->firstOrFail();
+        $customer = Customer::orderByDesc('customer_id')->firstOrFail(); // the number is assigned on save
 
         $this->get(route('customer.edit', $customer->customer_id))->assertOk();
         $this->post(route('customer.update', $customer->customer_id), $this->customerForm(['lname' => 'Updated']))->assertRedirect();
@@ -132,7 +132,7 @@ class RolePermissionScenariosTest extends TestCase
         $this->actingAs($user);
 
         $this->post(route('customer.store'), $this->customerForm())->assertRedirect();
-        $customer = Customer::where('customer_no', 'CUSCN')->firstOrFail();
+        $customer = Customer::orderByDesc('customer_id')->firstOrFail(); // the number is assigned on save
         foreach ([route('customer'), route('customer.show', $customer->customer_id), route('customer.edit', $customer->customer_id),
             route('customer.print', $customer->customer_id), route('customer.detail', $customer->customer_id), route('customer.ledger.print', $customer->customer_id)] as $url) {
             $this->get($url)->assertOk();

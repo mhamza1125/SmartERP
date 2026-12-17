@@ -166,7 +166,8 @@ class DocumentNumbers
      * Runs a save that takes document numbers in its own transaction and, should the number still
      * clash with a record (unique index: a save that took the same number at the same moment), runs
      * the whole save again with a fresh number, so the user never sees a duplicate-number error.
-     * Inside an outer transaction the save is run as it is (the outer save is retried instead).
+     * Inside an outer transaction the save still runs in its own (nested: savepoint) transaction,
+     * so a failure rolls back all of its writes; it is not retried there (only a whole transaction can be).
      *
      * @template T
      *
@@ -176,7 +177,7 @@ class DocumentNumbers
     public static function saving(callable $save, int $attempts = 3): mixed
     {
         if (DB::transactionLevel() > 0) {
-            return $save();
+            return DB::transaction($save);
         }
         for ($try = 1; ; $try++) {
             try {
