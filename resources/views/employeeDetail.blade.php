@@ -109,7 +109,7 @@
                         <td>{{ isset($item->purchase_date) ? \Carbon\Carbon::parse($item->purchase_date)->format('d-m-Y') : (isset($item->transaction_date) ? \Carbon\Carbon::parse($item->transaction_date)->format('d-m-Y') : '') }}</td>
                         <td class="text-nowrap">
                           @if(isset($item->transaction_id))
-                            TXN-{{ date('Y') }}-{{ str_pad($item->transaction_id, 4, '0', STR_PAD_LEFT) }}
+                            {{ voucherNo($item->transaction_id, $item->transaction_date, 'TXN') }}
                           @elseif(isset($item->stock_no))
                             {{ $item->stock_no }}
                           @else
@@ -152,6 +152,14 @@
                         <td>
                           @if($item->transaction_type == 'openingBalance')
                             <a href="#" class="btn btn-info btn-sm">View</a>
+                          @elseif($item->transaction_type == 'wages' && !empty($item->transaction_id))
+                            {{-- Wages paid: a transaction. Wages earned (below) have the same type but come from a work receipt --}}
+                            @if(auth()->user()->can('show', App\Models\Transaction::class))
+                              <div class="btn-group mt-1">
+                                <a href="{{ route('transaction.showEPayment', $item->transaction_id) }}" class="btn btn-info btn-sm">View</a>
+                                <a href="{{ route('payment.print', $item->transaction_id) }}" class="btn btn-outline-info btn-sm" target="_blank">Print</a>
+                              </div>
+                            @endif
                           @elseif($item->transaction_type == 'wages')
                             <div class="btn-group mt-1">
                               @if(isset($item->stock_id))

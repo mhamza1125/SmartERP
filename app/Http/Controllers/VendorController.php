@@ -214,6 +214,9 @@ class VendorController extends Controller
         // Get wages data for contractors (vendor_type = 1)
         if ($vendor['vendor_type'] == 1) {
             $wages = $this->getContractorWages($id, $dfrom, $dto);
+            if (! empty($dfrom) && ! empty($dto)) {
+                $oBalance += $this->vendorRepository->contractorWagesBefore($id, $dfrom);
+            }
             // Merge wages with transactions and sort by date
             $detail = $this->mergeWagesWithTransactions($detail, $wages);
         }
@@ -283,6 +286,9 @@ class VendorController extends Controller
         // Get wages data for contractors (vendor_type = 1)
         if ($vendor['vendor_type'] == 1) {
             $wages = $this->getContractorWages($id, $dfrom, $dto);
+            if (! empty($dfrom) && ! empty($dto)) {
+                $oBalance += $this->vendorRepository->contractorWagesBefore($id, $dfrom);
+            }
             // Merge wages with transactions and sort by date
             $detail = $this->mergeWagesWithTransactions($detail, $wages);
         }
@@ -412,8 +418,9 @@ class VendorController extends Controller
         $this->authorize('contractors_edit', Vendor::class);
         $city = $this->headRepository->get('8');
 
-        // Fetch opening balance transaction
-        $openingBalance = $this->transactionRepository->getOB($id->vendor_id, 'contractor');
+        // Opening balance: saved as "vendor" for contractors too (store / update). Reading "contractor"
+        // showed 0 here, and saving the form then replaced the real opening balance with that 0.
+        $openingBalance = $this->transactionRepository->getOB($id->vendor_id, 'vendor');
 
         return view('editContractor', [
             'city' => $city,
@@ -422,18 +429,17 @@ class VendorController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(VendorRequest $request, $id)
     {
         $this->authorize($this->vendorRepository->isContractor($id) ? 'contractors_edit' : 'edit', Vendor::class);
-        $request->validate(['credit' => 'nullable|numeric|decimal:0,2']); // opening balance
         $materialIds = $request->input('material_id');
         $materialIds = $materialIds ? implode('|', $materialIds) : '0';
         $productIds = $request->input('product_id');
         $productIds = $productIds ? implode('|', $productIds) : '0';
         $vendorTypeIds = $request->input('vendor_type_id');
         $vendorTypeIds = $vendorTypeIds ? implode('|', $vendorTypeIds) : '';
-        $request->merge(['material_id' => $materialIds, 'product_id' => $productIds, 'vendor_type_id' => $vendorTypeIds]);
-        $getId = $this->vendorRepository->update($id, $request->input());
+        $getId = $this->vendorRepository->update($id, array_merge($request->validated(),
+            ['material_id' => $materialIds, 'product_id' => $productIds, 'vendor_type_id' => $vendorTypeIds]));
         if ($request->hasFile('image')) {
             foreach ($request->file('image') as $file) {
                 $this->storeImage($file, 'vendor', 'vendors', $getId);

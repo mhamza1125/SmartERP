@@ -4,6 +4,13 @@
 @section('doc_title', 'Issuance Receipt')
 @section('doc_no', $issue['stock_no'] ?? '')
 
+@push('styles')
+<style>
+    /* Article / size, stage and quantity stay on one line; Work Done and long names give way and wrap */
+    .print-table td.keep-line { white-space: nowrap; }
+</style>
+@endpush
+
 @section('content')
 
 {{-- Receive Issuance Header Information --}}
@@ -99,16 +106,16 @@
                 <td>{{ $loop->iteration }}</td>
                 @if($item->component_product_type_id)
                     <td><span class="status-badge status-badge-warning">Component</span></td>
-                    <td>{{ $item->article_no ?? 'N/A' }} - Size {{ $item->sname ?? '' }}</td>
+                    <td class="keep-line">{{ $item->article_no ?? 'N/A' }} - Size {{ $item->sname ?? '' }}</td>
                     <td>{{ $item->component_article_no ?? 'N/A' }} - {{ $item->component_name ?? 'N/A' }}</td>
                 @elseif($item->material_id > 0)
                     <td><span class="status-badge status-badge-info">Material</span></td>
-                    <td>{{ $item->article_no ?? 'N/A' }} - Size {{ $item->sname ?? '' }}</td>
+                    <td class="keep-line">{{ $item->article_no ?? 'N/A' }} - Size {{ $item->sname ?? '' }}</td>
                     <td>{{ $item->name ?? 'N/A' }}</td>
                 @else
                     <td><span class="status-badge status-badge-success">Product</span></td>
-                    <td>{{ $item->article_no ?? 'N/A' }} - Size {{ $item->sname ?? '' }}</td>
-                    <td>{{ $item->stage ?? 'N/A' }}</td>
+                    <td class="keep-line">{{ $item->article_no ?? 'N/A' }} - Size {{ $item->sname ?? '' }}</td>
+                    <td class="keep-line">{{ $item->stage ?? 'N/A' }}</td>
                 @endif
                 <td>
                     @if(isset($item->work_logs) && $item->work_logs)
@@ -124,13 +131,13 @@
                         N/A
                     @endif
                 </td>
-                <td class="text-right">{{ number_format($item->quantity ?? 0, 2) }}</td>
+                <td class="text-right keep-line">{{ number_format($item->quantity ?? 0, 2) }}</td>
                 <td>{{ $item->uname ?? $item->puname ?? 'N/A' }}</td>
             </tr>
             @endforeach
         </tbody>
         <tfoot>
-            <tr class="total-row">
+            <tr>
                 <td colspan="6" class="text-right"><strong>Total Items:</strong></td>
                 <td class="text-right"><strong>{{ $issueItem->count() }}</strong></td>
             </tr>

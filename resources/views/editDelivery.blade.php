@@ -581,8 +581,8 @@
                               @else Cash Payment {{$item->bank_id}} @endif
                               <input type="hidden" name="bank_id[]" value="{{$item->bank_id ?? 0}}">
                             </td>
-                            <td>{{number_format($item->debit, 2)}}
-                              <input type="hidden" name="debit[]" value="{{$item->debit}}">
+                            <td>{{number_format((float) $item->credit ?: (float) $item->debit, 2)}}
+                              <input type="hidden" name="debit[]" value="{{ (float) $item->credit ? $item->credit : $item->debit }}">
                             </td>
                             <td>{{$item->description}}
                               <input type="hidden" name="remarks[]" value="{{$item->description}}">

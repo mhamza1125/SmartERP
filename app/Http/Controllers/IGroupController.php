@@ -10,7 +10,6 @@ use App\Repositories\IGroupRepository;
 use App\Repositories\OrderRepository;
 use App\Repositories\ProductRepository;
 use App\Repositories\StockItemRepository;
-use Illuminate\Http\Request;
 
 class IGroupController extends Controller
 {
@@ -129,13 +128,13 @@ class IGroupController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(IGroupRequest $request, $id)
     {
         $this->authorize('edit', Stock::class);
         if (array_sum($request->input('quantity', [])) == 0) {
             return redirect()->back()->with(['fails' => 'Fill the form properly'])->withInput();
         }
-        $this->igroupRepository->update($id, $request->input());
+        $this->igroupRepository->update($id, $request->validated());
         $this->igroupItemRepository->update($id, $request->input());
 
         return redirect()->route('igroup.show', $id)->with('success', 'Record Updated Successfully');

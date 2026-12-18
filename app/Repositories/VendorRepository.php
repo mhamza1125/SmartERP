@@ -117,6 +117,13 @@ class VendorRepository implements GlobalInterface
             );
     }
 
+    /** Wages a contractor earned before a date: part of the opening balance of a filtered ledger. */
+    public function contractorWagesBefore($vendorId, string $date): float
+    {
+        return (float) $this->contractorWageLines($vendorId)->where('stocks.stock_date', '<', $date)->get()
+            ->sum(fn ($line) => $this->wageAmount($line));
+    }
+
     /** Wages of one received line: each work's rate ("10|2.5") x quantity, rounded per work. */
     public function wageAmount($line): float
     {

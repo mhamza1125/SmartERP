@@ -11,13 +11,19 @@
     $isReceipt = in_array($type, ['orderPayment', 'receiveAdvance'], true);
     $debit = (float) ($transaction['debit'] ?? 0);
     $credit = (float) ($transaction['credit'] ?? 0);
+    $isJournal = $type === 'generalVoucher'; // stored as generalVoucher, shown as Journal Voucher
+    if ($isJournal && ($transaction['transaction_to'] ?? '') === 'customer') {
+        // A customer's voucher holds its amount in cc_amount: credit NULL = credited, else charged
+        $isCredited = is_null($transaction['credit'] ?? null);
+        $debit = $isCredited ? (float) ($transaction['cc_amount'] ?? 0) : 0.0;
+        $credit = $isCredited ? 0.0 : (float) ($transaction['cc_amount'] ?? 0);
+    }
     $amount = abs($debit != 0 ? $debit : $credit);
     $details = $info->details ?? [];
     $note = $details['Description'] ?? null;
     unset($details['Description']);
 
     $isExpense = ($transaction['transaction_to'] ?? '') === 'expense';
-    $isJournal = $type === 'generalVoucher'; // stored as generalVoucher, shown as Journal Voucher
     $docTitle = $isTransfer ? 'Transfer Voucher' : ($isAdjustment ? 'Adjustment Voucher' : ($isJournal ? 'Journal Voucher' : ($isReceipt ? 'Receipt Voucher' : ($isExpense ? 'Expense Voucher' : 'Payment Voucher'))));
 
     // Double entry lines: [account, debit, credit]
@@ -35,7 +41,8 @@
                 $partyLine .= ' (' . $label . ' ' . $details[$key] . ')';
             }
         }
-        $accountLine = $details['Paid From'] ?? $details['Received Into'] ?? 'Cash';
+        // A journal voucher never touches cash / bank: its other side is the expense head, when it has one
+        $accountLine = $isJournal ? ($details['Expense Head'] ?? 'Journal Adjustment') : ($details['Paid From'] ?? $details['Received Into'] ?? 'Cash');
         $lines = [
             [$partyLine, $credit ?: null, $debit ?: null],
             [$accountLine, $debit ?: null, $credit ?: null],

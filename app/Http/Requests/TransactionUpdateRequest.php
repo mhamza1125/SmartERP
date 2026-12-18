@@ -24,7 +24,12 @@ class TransactionUpdateRequest extends TransactionRequest
         $to = (string) $this->input('transaction_to');
         $parties = array_keys(self::TYPES_BY_PARTY);
         $types = self::TYPES_BY_PARTY[$to] ?? [];
-        if (! in_array($stored->transaction_to, $parties, true)) {
+        if ($stored->transaction_type === 'generalVoucher') {
+            // A one-line journal voucher saved before 2026-12-18 can still be edited, only as a voucher
+            $parties = $types = ['generalVoucher'];
+            $rules['payee_type'] = ['required', Rule::in(['vendor', 'contractor', 'employee', 'customer'])];
+            $rules['payee_id'] = 'required|integer|min:1';
+        } elseif (! in_array($stored->transaction_to, $parties, true)) {
             $parties[] = $stored->transaction_to;
         }
         if ($to === $stored->transaction_to && ! in_array($stored->transaction_type, $types, true)) {

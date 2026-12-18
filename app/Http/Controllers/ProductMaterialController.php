@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
-use Illuminate\Http\Request;
 use App\Repositories\ProductRepository;
 use App\Repositories\MaterialRepository;
 use App\Repositories\ProductTypeRepository;
 use App\Http\Requests\ProductMaterialRequest;
+use App\Http\Requests\ProductMaterialUpdateRequest;
 use App\Repositories\ProductMaterialRepository;
 
 class ProductMaterialController extends Controller
@@ -120,13 +120,10 @@ class ProductMaterialController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(ProductMaterialUpdateRequest $request, $id)
     {
         $this->authorize('edit', Product::class);
-        if (! $request->has('quantity')) {
-            return redirect()->back()->with(['fails' => 'Fill the form properly'])->withInput();
-        }
-        $this->productMaterialRepository->update($id, $request->input());
+        $this->productMaterialRepository->update($id, $request->validated());
 
         return redirect()->route('productMaterial.show', $id)->with('success', 'Record Updated Successfully');
     }

@@ -51,7 +51,7 @@ class PermissionEnforcementTest extends TestCase
         $customer = DB::table('customers')->first();
         $form = [
             'customer_no' => $customer->customer_no, 'fname' => $customer->fname, 'lname' => 'Changed By Test',
-            'email' => $customer->email ?: 'x@test.local', 'phone' => $customer->phone ?: '0', 'fax' => $customer->fax ?: '0',
+            'email' => $customer->email ?: 'x@test.local', 'phone' => $customer->phone ?: '0', 'fax' => $customer->fax ?: '0', 'port_no' => $customer->port_no ?: '0',
             'country_id' => $customer->country_id, 'currency_id' => $customer->currency_id,
         ];
 

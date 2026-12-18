@@ -16,7 +16,7 @@
   <div class="col-md-5">
     <table class="table table-sm">
       <tbody>
-        <tr><td><b>Voucher No:</b> SLE-{{ date('Y') }}-{{ str_pad($transaction['transaction_id'], 4, '0', STR_PAD_LEFT) }}</td></tr>
+        <tr><td><b>Voucher No:</b> {{ voucherNo($transaction['transaction_id'], $transaction['transaction_date']) }}</td></tr>
         @foreach($voucherRows as $label => $value)
           <tr><td><b>{{ $label }}:</b> {{ $value }}</td></tr>
         @endforeach

@@ -83,7 +83,7 @@
                       @unless($item->transaction_type == 'openingBalance')
                         <tr>
                           <td>{{$index++}}</td>
-                          <td>SLE-{{ date('Y') }}-{{ str_pad($item->transaction_id, 4, '0', STR_PAD_LEFT) }}</td>
+                          <td>{{ voucherNo($item->transaction_id, $item->transaction_date) }}</td>
                           <td>{{\Carbon\Carbon::parse($item->transaction_date)->format('d-m-Y')}}</td>
                           <td>{{$item->vendor_no}} - {{$item->fname}}</td>
                           <td>{{ $details[$item->transaction_id]->type ?? transactionLabel($item->transaction_type) }}</td>

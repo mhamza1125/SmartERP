@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Bank;
-use Illuminate\Http\Request;
 use App\Http\Requests\BankRequest;
+use App\Http\Requests\BankUpdateRequest;
 use App\Repositories\BankRepository;
 use App\Repositories\HeadRepository;
 use App\Repositories\VendorRepository;
@@ -87,7 +87,7 @@ class BankController extends Controller
                 'transaction_to' => 'admin',
                 'transaction_type' => 'openingBalance',
                 'bank_id' => $getId,
-                'credit' => $validatedData['credit'],
+                'debit' => $validatedData['credit'], // money in the account: increases its balance
                 'transaction_date' => date('Y-m-d'),
                 'payee_bank_id' => '0',
             ];
@@ -98,10 +98,10 @@ class BankController extends Controller
         return redirect()->route('bank.add')->with('success', 'Record Inserted Successfully');
     }
 
-    public function update(Request $request, $id)
+    public function update(BankUpdateRequest $request, $id)
     {
         $this->authorize('edit', Bank::class);
-        $getId = $this->bankRepository->update($id, $request->input());
+        $getId = $this->bankRepository->update($id, $request->validated());
 
         return redirect()->route('bank')->with('success', 'Record Updated Successfully');
     }

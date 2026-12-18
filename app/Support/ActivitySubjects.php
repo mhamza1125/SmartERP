@@ -15,6 +15,7 @@ use App\Models\Employee;
 use App\Models\Head;
 use App\Models\IGroup;
 use App\Models\IGroupItem;
+use App\Models\JournalVoucher;
 use App\Models\Liability;
 use App\Models\Machine;
 use App\Models\Material;
@@ -124,7 +125,9 @@ final class ActivitySubjects
         Material::class => ['module' => 'material', 'label' => 'Material', 'ref' => 'material_no', 'view' => ['material.show', 'show', Material::class]],
         Machine::class => ['module' => 'machine', 'label' => 'Machine', 'ref' => 'machine_no', 'view' => ['machine.show', 'show', Machine::class]],
 
-        Transaction::class => ['module' => 'finance', 'label' => 'Transaction', 'ref' => 'transaction_type'],
+        JournalVoucher::class => ['module' => 'finance', 'label' => 'Journal Voucher', 'ref' => 'jv_no', 'view' => ['journalVoucher.show', 'show', Transaction::class]],
+        // A line of a journal voucher also shows in the voucher's history
+        Transaction::class => ['module' => 'finance', 'label' => 'Transaction', 'ref' => 'transaction_type', 'parent' => [JournalVoucher::class, 'journal_voucher_id']],
         Bank::class => ['module' => 'finance', 'label' => 'Bank Account', 'ref' => 'account_title'],
         Asset::class => ['module' => 'finance', 'label' => 'Asset Entry', 'ref' => 'asset_name'],
         Liability::class => ['module' => 'finance', 'label' => 'Liability Entry', 'ref' => 'asset_name'],
@@ -185,6 +188,7 @@ final class ActivitySubjects
             'transaction.showCPayment' => [[Transaction::class, 'id']],
             'transaction.showOPayment' => [[Transaction::class, 'id']],
             'transaction.showExpense' => [[Transaction::class, 'id']],
+            'journalVoucher.show' => [[JournalVoucher::class, 'id']],
             'transaction.showGeneralVoucher' => [[Transaction::class, 'id']],
             'transaction.showBRS' => [[Transaction::class, 'id']],
             'transaction.showTransfer' => [[Transaction::class, 'id']],

@@ -27,7 +27,7 @@ class ProductMaterialRequest extends FormRequest
             // 'bqty' => 'required',
             // Purchase Items
             'material_id.*' => 'required',
-            'quantity.*' => 'required',
+            'quantity.*' => 'required|numeric|min:0', // per piece ratio: more than 2 decimals
         ];
     }
 }

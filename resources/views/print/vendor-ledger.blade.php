@@ -93,7 +93,7 @@
                     <td>{{ $vlDate ? \Carbon\Carbon::parse($vlDate)->format('d-m-Y') : 'N/A' }}</td>
                     <td>
                         @if(isset($transaction->transaction_id))
-                            TXN-{{ date('Y') }}-{{ str_pad($transaction->transaction_id, 4, '0', STR_PAD_LEFT) }}
+                            {{ voucherNo($transaction->transaction_id, $transaction->transaction_date, 'TXN') }}
                         @elseif(isset($transaction->purchase_no))
                             {{ $transaction->purchase_no }}
                         @else

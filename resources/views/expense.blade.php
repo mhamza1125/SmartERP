@@ -94,7 +94,7 @@
                     <tr>
                       <td>{{$loop->index + 1}}</td>
                       <td>{{\Carbon\Carbon::parse($item->transaction_date)->format('d-m-Y')}}</td>
-                      <td>SLE-{{ date('Y') }}-{{ str_pad($item->transaction_id, 4, '0', STR_PAD_LEFT) }}</td>
+                      <td>{{ voucherNo($item->transaction_id, $item->transaction_date) }}</td>
                       <td>{{ $details[$item->transaction_id]->narration ?? $item->name }}</td>
                       <td class="text-right">{{ $credit > 0 ? number_format($credit, 2) : '-' }}</td>
                       <td class="text-right">{{ $debit > 0 ? number_format($debit, 2) : '-' }}</td>
@@ -106,6 +106,7 @@
                           @if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('transaction.show'.$payRoute, $item->transaction_id) }}" class="btn btn-info btn-sm">View</a>@endif
                           @if(auth()->user()->can('edit', App\Models\Transaction::class))<a href="{{ route('transaction.edit'.$payRoute, $item->transaction_id) }}" class="btn btn-primary btn-sm">Edit</a>@endif
                         @else
+                        {{-- A journal voucher line / delivery expense opens its own document (TransactionController::ownDocument) --}}
                         @if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('transaction.showExpense', $item->transaction_id) }}" class="btn btn-info btn-sm">View</a>@endif
                         @if(auth()->user()->can('edit', App\Models\Transaction::class))<a href="{{ route('transaction.editExpense', $item->transaction_id) }}" class="btn btn-primary btn-sm">Edit</a>@endif
                         @endif

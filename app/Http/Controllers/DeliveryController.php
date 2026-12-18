@@ -815,8 +815,11 @@ class DeliveryController extends Controller
         // Store Delivery Expense
         if (! empty($debits)) {
             foreach ($debits as $key => $debit) {
+                if ((float) $debit <= 0) {
+                    continue;
+                }
                 $head = $heads[$key] ?? null;
-                $bank = $banks[$key] ?? null;
+                $bank = $banks[$key] ?? 0; // nothing chosen = cash
                 $remark = $remarks[$key] ?? null;
                 $transaction = [
                     'transaction_to' => 'expense',
@@ -824,7 +827,7 @@ class DeliveryController extends Controller
                     'transaction_type' => 'deliveryExpense',
                     'order_id' => $validatedData['delivery_id'],
                     'bank_id' => $bank,
-                    'debit' => $debit,
+                    'credit' => $debit, // money paid out (the form field is named debit[])
                     'payee_id' => $head,
                     'payee_bank_id' => '0',
                     'description' => $remark,

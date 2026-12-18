@@ -138,40 +138,9 @@ class CustomerController extends Controller
             $detail = $this->transactionRepository->cDetail($id);
         }
 
-        // For customer ledger (receivable account):
-        // - Deliveries are stored in debit (customer owes us)
-        // - Payments are stored in debit (cash inflow to us)
-        // - For order payments with cc_amount, use cc_amount instead of debit
-        // - For general vouchers: debit vouchers increase receivable, credit vouchers decrease it
-        // Balance = Total Deliveries - Total Payments + General Debit Vouchers - General Credit Vouchers
-        $totalDeliveries = $detail->whereNotIn('transaction_type', ['orderPayment', 'generalVoucher'])->sum('debit');
-
-        // For payments, use cc_amount if available (customer currency), otherwise use debit (PKR)
-        $payments = $detail->where('transaction_type', 'orderPayment');
-        $totalPayments = 0;
-        foreach ($payments as $payment) {
-            $totalPayments += !empty($payment->cc_amount) ? $payment->cc_amount : ($payment->debit ?? 0);
-        }
-
-        // For general vouchers, use cc_amount with strict NULL checks
-        // If credit IS NULL: display and calculate in Credit column (customer credit)
-        // If debit IS NULL: display and calculate in Debit column (customer charge)
-        $generalVouchers = $detail->where('transaction_type', 'generalVoucher');
-        $totalGeneralDebit = 0;
-        $totalGeneralCredit = 0;
-        foreach ($generalVouchers as $gv) {
-            if (!empty($gv->cc_amount)) {
-                if (is_null($gv->credit)) {
-                    // Credit Voucher (credit IS NULL) - decreases receivable
-                    $totalGeneralCredit += $gv->cc_amount;
-                } else if (is_null($gv->debit)) {
-                    // Debit Voucher (debit IS NULL) - increases receivable
-                    $totalGeneralDebit += $gv->cc_amount;
-                }
-            }
-        }
-
-        $balance = $oBalance + $totalDeliveries - $totalPayments + $totalGeneralDebit - $totalGeneralCredit + $cBalance;
+        // Positive = the customer owes us. The ledger's own row rule (customerLedgerAmount), so the
+        // balance shown always equals the last line of the ledger.
+        $balance = ! empty($dfrom) && ! empty($dto) ? round(-$cBalance, 2) : $this->transactionRepository->customerReceivable($detail);
 
         // Get customer currency name
         $currencyName = null;
@@ -219,40 +188,9 @@ class CustomerController extends Controller
             $detail = $this->transactionRepository->cDetail($id);
         }
 
-        // For customer ledger (receivable account):
-        // - Deliveries are stored in debit (customer owes us)
-        // - Payments are stored in debit (cash inflow to us)
-        // - For order payments with cc_amount, use cc_amount instead of debit
-        // - For general vouchers: debit vouchers increase receivable, credit vouchers decrease it
-        // Balance = Total Deliveries - Total Payments + General Debit Vouchers - General Credit Vouchers
-        $totalDeliveries = $detail->whereNotIn('transaction_type', ['orderPayment', 'generalVoucher'])->sum('debit');
-
-        // For payments, use cc_amount if available (customer currency), otherwise use debit (PKR)
-        $payments = $detail->where('transaction_type', 'orderPayment');
-        $totalPayments = 0;
-        foreach ($payments as $payment) {
-            $totalPayments += !empty($payment->cc_amount) ? $payment->cc_amount : ($payment->debit ?? 0);
-        }
-
-        // For general vouchers, use cc_amount with strict NULL checks
-        // If credit IS NULL: display and calculate in Credit column (customer credit)
-        // If debit IS NULL: display and calculate in Debit column (customer charge)
-        $generalVouchers = $detail->where('transaction_type', 'generalVoucher');
-        $totalGeneralDebit = 0;
-        $totalGeneralCredit = 0;
-        foreach ($generalVouchers as $gv) {
-            if (!empty($gv->cc_amount)) {
-                if (is_null($gv->credit)) {
-                    // Credit Voucher (credit IS NULL) - decreases receivable
-                    $totalGeneralCredit += $gv->cc_amount;
-                } else if (is_null($gv->debit)) {
-                    // Debit Voucher (debit IS NULL) - increases receivable
-                    $totalGeneralDebit += $gv->cc_amount;
-                }
-            }
-        }
-
-        $balance = $oBalance + $totalDeliveries - $totalPayments + $totalGeneralDebit - $totalGeneralCredit + $cBalance;
+        // Positive = the customer owes us. The ledger's own row rule (customerLedgerAmount), so the
+        // balance shown always equals the last line of the ledger.
+        $balance = ! empty($dfrom) && ! empty($dto) ? round(-$cBalance, 2) : $this->transactionRepository->customerReceivable($detail);
 
         return view('print.customer-ledger', [
             // A readable description per row (the printed ledger cannot be clicked)
@@ -284,11 +222,10 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(CustomerRequest $request, $id)
     {
         $this->authorize('edit', Customer::class);
-        $request->validate(['credit' => 'nullable|numeric|decimal:0,2']); // opening balance
-        $getId = $this->customerRepository->update($id, $request->input());
+        $getId = $this->customerRepository->update($id, $request->validated());
         if ($request->hasFile('image')) {
             foreach ($request->file('image') as $file) {
                 $this->storeImage($file, 'customer', 'customers', $getId);

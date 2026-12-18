@@ -139,11 +139,13 @@
                     }
                 @endphp
                 <tr>
-                    @php $clDate = $transaction->stock_date ?? $transaction->transaction_date ?? null; @endphp
+                    @php $clDate = $transaction->stock_date ?? $transaction->return_date ?? $transaction->transaction_date ?? null; @endphp
                     <td>{{ $clDate ? \Carbon\Carbon::parse($clDate)->format('d-m-Y') : 'N/A' }}</td>
                     <td>
                         @if(isset($transaction->transaction_id))
-                            TXN-{{ date('Y') }}-{{ str_pad($transaction->transaction_id, 4, '0', STR_PAD_LEFT) }}
+                            {{ voucherNo($transaction->transaction_id, $transaction->transaction_date, 'TXN') }}
+                        @elseif(isset($transaction->delivery_return_no))
+                            {{ $transaction->delivery_return_no }}
                         @elseif(isset($transaction->stock_no))
                             {{ $transaction->stock_no }}
                         @else

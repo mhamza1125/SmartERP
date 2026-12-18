@@ -62,6 +62,41 @@ class TransactionController extends Controller
         $this->purchaseRepository = $purchaseRepository;
         $this->employeeRepository = $employeeRepository;
         $this->transactionRepository = $transactionRepository;
+
+        // An entry that is part of another document is opened and changed there, never as a payment
+        $this->middleware(fn ($request, $next) => $this->ownDocument($request) ?? $next($request))->only([
+            'showExpense', 'showEPayment', 'showVPayment', 'showCPayment', 'showOPayment', 'showGeneralVoucher', 'printPayment', 'printExpense',
+            'editExpense', 'editEPayment', 'editVPayment', 'editCPayment', 'editOPayment', 'editGeneralVoucher', 'update',
+        ]);
+    }
+
+    /**
+     * Where an entry that belongs to another document is handled: a journal voucher line on its
+     * voucher; a delivery expense / automatic bank charge is viewed here but edited on its delivery /
+     * order payment (saving it as a plain expense would cut it off from that document).
+     */
+    private function ownDocument(Request $request)
+    {
+        $entry = Transaction::find($request->route()->originalParameter('id'));
+        if (! $entry) {
+            return null;
+        }
+        $action = $request->route()->getActionMethod();
+        $isChange = $action === 'update' || str_starts_with($action, 'edit');
+
+        if ($entry->journal_voucher_id) {
+            $route = $isChange ? 'journalVoucher.edit' : (str_starts_with($action, 'print') ? 'journalVoucher.print' : 'journalVoucher.show');
+
+            return redirect()->route($route, $entry->journal_voucher_id);
+        }
+        if ($isChange && $entry->order_id && $entry->transaction_type === 'deliveryExpense') {
+            return redirect()->route('delivery.edit', $entry->order_id)->with('fails', 'This is an expense of a delivery: change it here, on the delivery.');
+        }
+        if ($isChange && $entry->order_id && $entry->transaction_type === 'bankCharges') {
+            return redirect()->route('transaction.editOPayment', $entry->order_id)->with('fails', 'These bank charges belong to this order payment: change them here.');
+        }
+
+        return null;
     }
 
     public function index(Request $request)
@@ -340,33 +375,6 @@ class TransactionController extends Controller
         ]);
     }
 
-    public function generalVoucher()
-    {
-        $this->authorize('access', Transaction::class);
-        $transaction = $this->transactionRepository->generalVoucher();
-
-        return view('generalVoucher', [
-            'transaction' => $transaction,
-        ]);
-    }
-
-    public function createGeneralVoucher()
-    {
-        $this->authorize('create', Transaction::class);
-        $vendor = $this->vendorRepository->vendor();
-        $contractor = $this->vendorRepository->worker();
-        $employee = $this->employeeRepository->all();
-        $customer = $this->customerRepository->all();
-
-        return view('addGeneralVoucher', [
-            'expenseHeads' => $this->headRepository->get('7'),
-            'vendor' => $vendor,
-            'contractor' => $contractor,
-            'employee' => $employee,
-            'customer' => $customer,
-        ]);
-    }
-
     public function ajaxBank(Request $request)
     {
         $this->authorizeAny([['create', Transaction::class], ['edit', Transaction::class], ['access', Transaction::class]]);
@@ -392,43 +400,8 @@ class TransactionController extends Controller
 
             switch ($table) {
                 case 'customer':
-                    $detail = $this->transactionRepository->cDetail($tableId);
-                    // For customer ledger:
-                    // - Deliveries are stored in debit column (customer owes us)
-                    // - Payments are stored in debit column (cash inflow to us)
-                    // - For order payments with cc_amount, use cc_amount instead of debit
-                    // - For general vouchers: debit vouchers increase receivable, credit vouchers decrease it
-                    // Balance = Total Deliveries - Total Payments + General Debit Vouchers - General Credit Vouchers
-                    
-                    // Get deliveries and payments
-                    $totalDeliveries = $detail->whereNotIn('transaction_type', ['orderPayment', 'generalVoucher'])->sum('debit');
-
-                    // For payments, use cc_amount if available (customer currency), otherwise use debit (PKR)
-                    $payments = $detail->where('transaction_type', 'orderPayment');
-                    $totalPayments = 0;
-                    foreach ($payments as $payment) {
-                        $totalPayments += !empty($payment->cc_amount) ? $payment->cc_amount : ($payment->debit ?? 0);
-                    }
-
-                    // For general vouchers, use cc_amount
-                    // Debit vouchers (credit=0/null) increase receivable
-                    // Credit vouchers (debit=0/null) decrease receivable
-                    $generalVouchers = $detail->where('transaction_type', 'generalVoucher');
-                    $totalGeneralDebit = 0;
-                    $totalGeneralCredit = 0;
-                    foreach ($generalVouchers as $gv) {
-                        // Credit voucher: credit=null, debit=0 (decreases receivable)
-                        // Debit voucher: credit=0, debit=null (increases receivable)
-                        if ($gv->credit === null) {
-                            // Credit voucher - decreases receivable
-                            $totalGeneralCredit += $gv->cc_amount ?? 0;
-                        } else {
-                            // Debit voucher - increases receivable
-                            $totalGeneralDebit += $gv->cc_amount ?? 0;
-                        }
-                    }
-
-                    $balance = $totalDeliveries - $totalPayments + $totalGeneralDebit - $totalGeneralCredit; // Positive = customer owes us
+                    // Positive = customer owes us
+                    $balance = $this->transactionRepository->customerReceivable($this->transactionRepository->cDetail($tableId));
                     break;
 
                 case 'employee':
@@ -522,7 +495,7 @@ class TransactionController extends Controller
         $vouchers = $this->transactionRepository->vendorVouchers($tableId, $request->input('paymentId'))
             ->map(fn ($v) => [
                 'value' => 'jv:'.$v->transaction_id,
-                'label' => 'Journal Voucher #'.$v->transaction_id.' - '.formatDate($v->transaction_date)
+                'label' => 'Journal Voucher '.($v->jv_no ?? '#'.$v->transaction_id).' - '.formatDate($v->transaction_date)
                     .' - Unpaid '.number_format(max(0, $v->outstanding), 2).' of '.number_format((float) $v->amount, 2)
                     .($v->expense_head_name ? ' ('.$v->expense_head_name.')' : ''),
                 'outstanding' => max(0, $v->outstanding),
@@ -601,54 +574,8 @@ class TransactionController extends Controller
             $validatedData['credit'] = null;
         }
 
-        // Expense Head is an optional label of Journal Vouchers only (no effect on debit / credit)
-        $validatedData['expense_head_id'] = $validatedData['transaction_type'] === 'generalVoucher'
-            ? ($validatedData['expense_head_id'] ?? null) : null;
-
-        // For generalVoucher: handle debit/credit based on voucher type and payee type
-        if ($validatedData['transaction_to'] == 'generalVoucher') {
-            // Validate payee_type to prevent arbitrary values from corrupting transaction_to
-            $payeeType = $request->input('payee_type');
-            $allowedPayeeTypes = ['vendor', 'contractor', 'employee', 'customer'];
-            if (!in_array($payeeType, $allowedPayeeTypes)) {
-                return redirect()->back()->with('fails', 'Invalid payee type for journal voucher')->withInput();
-            }
-            $validatedData['transaction_to'] = $payeeType; // Set to 'vendor', 'contractor', 'employee', or 'customer'
-
-            // Get the voucher type and amount
-            $voucherType = $request->input('voucher_type', 'debit');
-            $amount = $request->input('amount', 0);
-
-            // For Customer payees: Store in cc_amount (customer currency column)
-            if ($payeeType === 'customer') {
-                if ($voucherType === 'debit') {
-                    // Debit Voucher (Charge to Customer): Store in cc_amount, debit=null, credit=0
-                    $validatedData['cc_amount'] = $amount;
-                    $validatedData['debit'] = null;
-                    $validatedData['credit'] = 0;
-                } else {
-                    // Credit Voucher (Credit to Customer): Store in cc_amount, debit=0, credit=null
-                    $validatedData['cc_amount'] = $amount;
-                    $validatedData['debit'] = 0;
-                    $validatedData['credit'] = null;
-                }
-                // Set ledger_flag=0 for customer general vouchers so they don't appear in Cash/Bank ledgers
-                $validatedData['ledger_flag'] = 0;
-            } else {
-                // For other payees (Vendor, Contractor, Employee): Use traditional debit/credit
-                if ($voucherType === 'debit') {
-                    // Debit Voucher (Charge to Payee): Store in credit column
-                    $validatedData['credit'] = $amount;
-                    $validatedData['debit'] = null;
-                } else {
-                    // Credit Voucher (Credit to Payee): Store in debit column
-                    $validatedData['debit'] = $amount;
-                    $validatedData['credit'] = null;
-                }
-                // Set ledger_flag=1 so general vouchers for other payees appear in payee ledgers
-                $validatedData['ledger_flag'] = 1;
-            }
-        }
+        // Expense Head belongs to journal vouchers (JournalVoucherController), not to a payment form
+        $validatedData['expense_head_id'] = null;
 
         // For expense payments: handle debit/credit based on expense_type
         if ($validatedData['transaction_to'] == 'expense' &&
@@ -692,19 +619,15 @@ class TransactionController extends Controller
         }
 
         // For ALL customer payments: ensure amount is in debit column (cash inflow)
-        // BUT NOT for general vouchers (transaction_type = 'generalVoucher')
-        if ($validatedData['transaction_to'] == 'customer' &&
-            $validatedData['transaction_type'] != 'generalVoucher') {
+        if ($validatedData['transaction_to'] == 'customer') {
             // Customer payments are cash inflows - should be in debit column
             // Ensure credit is null for customer payments
             $validatedData['credit'] = null;
         }
 
         // Determine if this is a cash outflow transaction (requires balance validation).
-        // A journal voucher moves no cash / bank money, so it is never checked against a balance.
-        $isOutflowTransaction = $validatedData['transaction_type'] !== 'generalVoucher' && (
-                               in_array($validatedData['transaction_to'], ['employee', 'vendor', 'contractor', 'expense']) ||
-                               ($validatedData['transaction_to'] == 'brs' && $request->has('brs_type') && $request->input('brs_type') == 2));
+        $isOutflowTransaction = in_array($validatedData['transaction_to'], ['employee', 'vendor', 'contractor', 'expense']) ||
+                               ($validatedData['transaction_to'] == 'brs' && $request->has('brs_type') && $request->input('brs_type') == 2);
 
         // Determine if this is a cash inflow transaction (no balance validation needed)
         $isInflowTransaction = ($validatedData['transaction_to'] == 'customer' && $validatedData['transaction_type'] == 'orderPayment') ||
@@ -744,10 +667,7 @@ class TransactionController extends Controller
             }
         }
 
-        // Check if this is a general voucher (transaction_type = 'generalVoucher')
-        if ($request->input('transaction_type') == 'generalVoucher') {
-            return redirect()->route('transaction.showGeneralVoucher', $getId)->with('success', 'Record Inserted Successfully');
-        } elseif ($request->input('transaction_to') == 'employee') {
+        if ($request->input('transaction_to') == 'employee') {
             return redirect()->route('transaction.showEPayment', $getId)->with('success', 'Record Inserted Successfully');
         } elseif ($request->input('transaction_to') == 'vendor') {
             return redirect()->route('transaction.showVPayment', $getId)->with('success', 'Record Inserted Successfully');
@@ -1392,14 +1312,14 @@ class TransactionController extends Controller
         }
 
         // Get detailed transaction data based on type
-        $transaction = $this->getTransactionByType($id, $basicTransaction->transaction_to);
+        $transaction = $this->getTransactionByType($id, $basicTransaction->transaction_type === 'generalVoucher' ? 'generalVoucher' : $basicTransaction->transaction_to);
 
         if (!$transaction) {
             return redirect()->back()->with('error', 'Transaction details not found');
         }
 
         // Generate voucher number
-        $voucherNumber = 'SLE-' . date('Y') . '-' . str_pad($transaction['transaction_id'], 4, '0', STR_PAD_LEFT);
+        $voucherNumber = voucherNo($transaction['transaction_id'], $transaction['transaction_date']);
 
         return view('print.payment', [
             'transaction' => $transaction,
@@ -1423,7 +1343,7 @@ class TransactionController extends Controller
 
         return view('print.payment', [
             'transaction' => $transaction,
-            'voucherNumber' => 'SLE-' . date('Y') . '-' . str_pad($transaction['transaction_id'], 4, '0', STR_PAD_LEFT),
+            'voucherNumber' => voucherNo($transaction['transaction_id'], $transaction['transaction_date']),
             'info' => $this->transactionRepository->describe([$id])->first(),
         ]);
     }
@@ -1442,7 +1362,7 @@ class TransactionController extends Controller
 
         return view('print.payment', [
             'transaction' => $expense,
-            'voucherNumber' => 'SLE-' . date('Y') . '-' . str_pad($expense['transaction_id'], 4, '0', STR_PAD_LEFT),
+            'voucherNumber' => voucherNo($expense['transaction_id'], $expense['transaction_date']),
             'info' => $this->transactionRepository->describe([$id])->first(),
         ]);
     }
@@ -1460,7 +1380,7 @@ class TransactionController extends Controller
         }
 
         // Generate voucher number
-        $voucherNumber = 'SLE-' . date('Y') . '-' . str_pad($transaction['transaction_id'], 4, '0', STR_PAD_LEFT);
+        $voucherNumber = voucherNo($transaction['transaction_id'], $transaction['transaction_date']);
 
         return view('print.payment', [
             'transaction' => $transaction,

@@ -63,7 +63,8 @@ class TransactionRequest extends FormRequest
 
     /**
      * transaction_to => the transaction_type values its form offers (Pay Customer / Vendor /
-     * Contractor / Employee, Expense, Journal Voucher, Balance Adjustment). Opening balances,
+     * Contractor / Employee, Expense, Balance Adjustment). Journal vouchers have their own request
+     * (JournalVoucherRequest). Opening balances,
      * bank charges, delivery expenses, salaries, transfers, assets and liabilities are created
      * by the application itself, never through this request.
      */
@@ -73,7 +74,6 @@ class TransactionRequest extends FormRequest
         'contractor' => ['payment', 'advance', 'receiveAdvance', 'wages'],
         'employee' => ['payment', 'advance', 'receiveAdvance', 'wages'],
         'expense' => ['expense'],
-        'generalVoucher' => ['generalVoucher'],
         'brs' => ['brs'],
     ];
 

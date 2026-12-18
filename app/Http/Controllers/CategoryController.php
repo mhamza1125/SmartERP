@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Requests\CategoryRequest;
 use App\Models\Category;
 use App\Repositories\CategoryRepository;
-use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
@@ -42,10 +41,10 @@ class CategoryController extends Controller
         return redirect()->route('category.add')->with('success', 'Record Inserted Successfully');
     }
 
-    public function update(Request $request, $id)
+    public function update(CategoryRequest $request, $id)
     {
         $this->authorize('edit', Category::class);
-        $this->categoryRepository->update($id, $request->input());
+        $this->categoryRepository->update($id, $request->validated());
 
         return redirect()->route('category')->with('success', 'Record Updated Successfully');
     }

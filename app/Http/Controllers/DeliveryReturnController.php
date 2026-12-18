@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Delivery;
-use Illuminate\Http\Request;
 use App\Http\Requests\DeliveryReturnRequest;
 use App\Repositories\DeliveryRepository;
 use App\Repositories\StockItemRepository;
@@ -190,7 +189,7 @@ class DeliveryReturnController extends Controller
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(DeliveryReturnRequest $request, $id)
     {
         $this->authorize('edit', Delivery::class);
         if (array_sum($request->input('return_quantity', [])) == 0) {
@@ -200,7 +199,8 @@ class DeliveryReturnController extends Controller
         DB::beginTransaction();
 
         try {
-            $deliveryId = $request->input('delivery_id');
+            // The return stays with its own delivery and keeps its number, whatever the form posts
+            $deliveryId = \App\Models\DeliveryReturn::findOrFail($id)->delivery_id;
 
             // Reverse existing stock adjustment created when this return was originally stored
             $existingReturnStock = DB::table('stocks')
@@ -214,7 +214,7 @@ class DeliveryReturnController extends Controller
             }
 
             // Update delivery return header
-            $this->deliveryReturnRepository->update($id, $request->input());
+            $this->deliveryReturnRepository->update($id, $request->safe()->only(['return_date', 'return_reason', 'description']));
 
             // Update return items
             $this->deliveryReturnItemRepository->update($id, $request->input());

@@ -211,8 +211,8 @@ class PayrollController extends Controller
 
         $info = $this->transactionRepository->describe($transactionIds);
         $sheets = $transactionIds->map(fn ($id) => view('print.payment', [
-            'transaction' => $this->transactionRepository->getEPayment($id),
-            'voucherNumber' => 'SLE-'.date('Y').'-'.str_pad($id, 4, '0', STR_PAD_LEFT),
+            'transaction' => $payment = $this->transactionRepository->getEPayment($id),
+            'voucherNumber' => voucherNo($id, $payment->transaction_date ?? null),
             'info' => $info->get($id),
             'sheetOnly' => true,
         ])->render());

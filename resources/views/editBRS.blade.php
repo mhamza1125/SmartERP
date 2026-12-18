@@ -38,7 +38,7 @@
                 <div class="col-md-3">
                   <div class="form-group">
                     <label>Amount</label>
-                    <input type="number" step="0.01" min="0" class="form-control" name="debit" required value="{{ $transaction['debit'] ?? $transaction['credit'] }}">
+                    <input type="number" step="0.01" min="0" class="form-control" name="debit" required value="{{ (float) $transaction['debit'] ?: $transaction['credit'] }}">
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Enter Amount</div>
                   </div>
@@ -47,8 +47,8 @@
                   <div class="form-group">
                     <label>Adjustment Type</label>
                     <select class="form-control" name="brs_type" required>
-                      <option value="1" {{ isset($transaction['credit']) ? 'selected' : '' }}>Increase</option>
-                      <option value="2" {{ isset($transaction['debit']) ? 'selected' : '' }}>Deduct</option>
+                      <option value="1" {{ (float) $transaction['debit'] > 0 ? 'selected' : '' }}>Increase</option>
+                      <option value="2" {{ (float) $transaction['debit'] > 0 ? '' : 'selected' }}>Deduct</option>
                     </select>
                     <div class="valid-feedback">Good job!</div>
                     <div class="invalid-feedback">Select Adjustment Type</div>

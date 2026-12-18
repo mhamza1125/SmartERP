@@ -288,7 +288,7 @@
                               @else
                                 Cash Payment
                               @endif</td>
-                          <td>{{number_format($item->debit, 2)}}</td>
+                          <td>{{number_format((float) $item->credit ?: (float) $item->debit, 2)}}</td>
                           <td>{{$item->description}}</td>
                         </tr>
                       @endforeach

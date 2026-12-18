@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Machine;
-use Illuminate\Http\Request;
 use App\Repositories\HeadRepository;
 use App\Http\Requests\MachineRequest;
 use App\Repositories\ImageRepository;
@@ -112,10 +111,10 @@ class MachineController extends Controller
         ]);
     }
     
-    public function update(Request $request, $id)
+    public function update(MachineRequest $request, $id)
     {
         $this->authorize('edit', Machine::class);
-        $this->machineRepository->update($id, $request->input());
+        $this->machineRepository->update($id, $request->validated());
         if ($request->hasFile('image')) {
             foreach ($request->file('image') as $file) {
                 $this->storeImage($file, 'machine', 'machines', $id);

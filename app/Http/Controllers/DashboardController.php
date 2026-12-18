@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Repositories\StockItemRepository;
+use App\Repositories\TransactionRepository;
 use App\Models\Order;
 use App\Models\Purchase;
 use App\Models\Stock;
@@ -45,18 +46,12 @@ class DashboardController extends Controller
         }
 
         // Card 3: Expense This Month
-        // Expenses are stored as credit (incurred) or debit (reversal): net expense = credit - debit (F-12)
+        // The Expense page's own rows (delivery expenses, bank charges and journal vouchers included)
         $expenseThisMonth = 0;
         if ($user->can('access', Transaction::class)) {
-            $expenseThisMonth = DB::table('transactions')
-                ->where(fn ($q) => $q->where(fn ($q) => $q->where('transaction_to', 'expense')->where('transaction_type', 'expense'))
-                    // Vendor payments of a journal voucher with an expense head are that expense, paid
-                    ->orWhere(fn ($q) => $q->whereIn('transaction_to', ['vendor', 'contractor'])->where('transaction_type', 'payment')
-                        ->whereNotNull('voucher_id')->whereNotNull('expense_head_id')))
-                ->whereMonth('transaction_date', Carbon::now()->month)
-                ->whereYear('transaction_date', Carbon::now()->year)
-                ->selectRaw('COALESCE(SUM(credit), 0) - COALESCE(SUM(debit), 0) as total')
-                ->value('total') ?? 0;
+            $expenseThisMonth = app(TransactionRepository::class)->expenseTotal(
+                Carbon::now()->startOfMonth()->toDateString(), Carbon::now()->endOfMonth()->toDateString()
+            );
         }
 
         // Card 4: Low Stock Alerts: product sizes whose stock (the /stock figure, all stages except

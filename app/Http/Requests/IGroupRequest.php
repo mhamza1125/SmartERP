@@ -30,7 +30,7 @@ class IGroupRequest extends FormRequest
             // Issuance Group Items
             'product_type_id.*' => 'required',
             'material_id.*' => 'required',
-            'quantity.*' => 'required',
+            'quantity.*' => 'required|numeric|min:0',
             'stage_id.*' => '',
         ];
     }

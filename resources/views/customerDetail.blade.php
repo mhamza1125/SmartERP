@@ -138,10 +138,12 @@
                       @endphp
                       <tr>
                         <td>{{ $loop->index + 1 }}</td>
-                        <td>{{ isset($item->stock_date) ? \Carbon\Carbon::parse($item->stock_date)->format('d-m-Y') : (isset($item->transaction_date) ? $item->transaction_date : '') }}</td>
+                        <td>{{ formatDate($item->stock_date ?? $item->return_date ?? $item->transaction_date ?? null, '') }}</td>
                         <td class="text-nowrap">
                           @if(isset($item->transaction_id))
-                            TXN-{{ date('Y') }}-{{ str_pad($item->transaction_id, 4, '0', STR_PAD_LEFT) }}
+                            {{ voucherNo($item->transaction_id, $item->transaction_date, 'TXN') }}
+                          @elseif(isset($item->delivery_return_no))
+                            {{ $item->delivery_return_no }}
                           @elseif(isset($item->stock_no))
                             {{ $item->stock_no }}
                           @else
@@ -171,6 +173,8 @@
                             @else
                               <a href="{{ route('transaction.showOPayment', $item->transaction_id) }}" class="btn btn-info btn-sm">View</a>
                             @endif
+                          @elseif(isset($item->delivery_return_id))
+                          @if(auth()->user()->can('show', App\Models\Delivery::class))<a href="{{ route('delivery-return.show', $item->delivery_return_id) }}" class="btn btn-info btn-sm">View</a>@endif
                           @elseif(isset($item->stock_no))
                           @if(auth()->user()->can('show', App\Models\Delivery::class))<a href="{{ route('delivery.show', $item->delivery_id) }}" class="btn btn-info btn-sm">View</a>@endif
                           @endif

@@ -34,6 +34,7 @@ use App\Http\Controllers\StockController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\VendorController;
 use App\Http\Controllers\DeliveryReturnController;
+use App\Http\Controllers\JournalVoucherController;
 use App\Http\Controllers\PackingListController;
 use App\Http\Controllers\StockBatchController;
 use App\Http\Controllers\GeneralIssuanceController;
@@ -478,8 +479,16 @@ Route::get('/addExpense', [TransactionController::class, 'createExpense'])->name
 Route::get('/expense/{id}', [TransactionController::class, 'showExpense'])->name('transaction.showExpense');
 Route::get('/editExpense/{id}', [TransactionController::class, 'editExpense'])->name('transaction.editExpense');
 // Transaction Journal Voucher (stored as generalVoucher)
-Route::get('/generalVoucher', [TransactionController::class, 'generalVoucher'])->name('generalVoucher');
-Route::get('/addGeneralVoucher', [TransactionController::class, 'createGeneralVoucher'])->name('transaction.addGeneralVoucher');
+Route::get('/generalVoucher', [JournalVoucherController::class, 'index'])->name('generalVoucher');
+Route::get('/addGeneralVoucher', [JournalVoucherController::class, 'create'])->name('transaction.addGeneralVoucher');
+Route::post('/journalVoucher', [JournalVoucherController::class, 'store'])->name('journalVoucher.store');
+Route::get('/journalVoucher/{id}', [JournalVoucherController::class, 'show'])->name('journalVoucher.show');
+Route::get('/journalVoucher/{id}/edit', [JournalVoucherController::class, 'edit'])->name('journalVoucher.edit');
+Route::post('/journalVoucher/{id}', [JournalVoucherController::class, 'update'])->name('journalVoucher.update');
+Route::get('/journalVoucher/print/{id}', [JournalVoucherController::class, 'print'])->name('journalVoucher.print');
+Route::get('/journalVoucher/{id}/delete-check', [JournalVoucherController::class, 'deleteCheck'])->name('journalVoucher.deleteCheck');
+Route::delete('/journalVoucher/{id}', [JournalVoucherController::class, 'destroy'])->name('journalVoucher.destroy');
+// One-line journal vouchers saved before 2026-12-18 (view / edit only)
 Route::get('/generalVoucher/{id}', [TransactionController::class, 'showGeneralVoucher'])->name('transaction.showGeneralVoucher');
 Route::get('/editGeneralVoucher/{id}', [TransactionController::class, 'editGeneralVoucher'])->name('transaction.editGeneralVoucher');
 // Transaction Balance Adjustment

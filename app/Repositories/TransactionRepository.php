@@ -185,9 +185,11 @@ class TransactionRepository implements GlobalInterface
         return $query->select('transactions.*', 'heads.name')->orderBy('transactions.created_at', 'desc')->get();
     }
 
+    /** One-line journal vouchers saved before 2026-12-18; newer ones: JournalVoucherRepository. */
     public function generalVoucher()
     {
         return Transaction::where('transaction_type', 'generalVoucher')
+            ->whereNull('transactions.journal_voucher_id')
             ->leftJoin('vendors', function ($join) {
                 $join->on('transactions.payee_id', '=', 'vendors.vendor_id')
                     ->whereIn('transactions.transaction_to', ['vendor', 'contractor']);
@@ -219,7 +221,8 @@ class TransactionRepository implements GlobalInterface
             ->where('transactions.payee_id', $vendorId)
             ->where('transactions.debit', '>', 0)
             ->leftJoin('heads as ehead', 'ehead.head_id', '=', 'transactions.expense_head_id')
-            ->select('transactions.transaction_id', 'transactions.transaction_date', 'transactions.debit as amount',
+            ->leftJoin('journal_vouchers', 'journal_vouchers.journal_voucher_id', '=', 'transactions.journal_voucher_id')
+            ->select('transactions.transaction_id', 'journal_vouchers.jv_no', 'transactions.transaction_date', 'transactions.debit as amount',
                 'transactions.description', 'transactions.expense_head_id', 'ehead.name as expense_head_name')
             ->selectSub(fn ($q) => $q->from('transactions as pay')
                 ->whereColumn('pay.voucher_id', 'transactions.transaction_id')
@@ -267,8 +270,8 @@ class TransactionRepository implements GlobalInterface
         }
         $amount = (float) ($data['credit'] ?? 0);
         if ($amount - $voucher->outstanding > 0.005) {
-            return 'The payment ('.number_format($amount, 2).') is more than what is still unpaid on journal voucher #'
-                .$voucherId.' ('.number_format(max(0, $voucher->outstanding), 2).').';
+            return 'The payment ('.number_format($amount, 2).') is more than what is still unpaid on journal voucher '
+                .($voucher->jv_no ?? '#'.$voucherId).' ('.number_format(max(0, $voucher->outstanding), 2).').';
         }
 
         $data['voucher_id'] = $voucherId;
@@ -279,7 +282,8 @@ class TransactionRepository implements GlobalInterface
     }
 
     /**
-     * Expense page rows: expenses and bank charges, plus vendor / contractor payments made against
+     * Expense page rows: expenses and bank charges (expense lines of a journal voucher included, on
+     * the voucher's date), plus vendor / contractor payments made against
      * a journal voucher that has an expense head (reported under that head when paid).
      * The head joined is the expense's own head (payee_id) or the payment's expense_head_id.
      */
@@ -295,6 +299,20 @@ class TransactionRepository implements GlobalInterface
             ->join('heads', 'heads.head_id', '=', DB::raw("CASE WHEN transactions.transaction_to IN ('expense', 'bankCharges') THEN transactions.payee_id ELSE transactions.expense_head_id END"));
     }
 
+    /**
+     * Net expense of a period, from the Expense page's own rows: incurred (credit) less reversed
+     * (debit). A delivery expense is always incurred (entries before 2026-12-18 hold it in debit).
+     */
+    public function expenseTotal(string $from, string $to): float
+    {
+        return (float) $this->expenseRows()
+            ->whereBetween('transactions.transaction_date', [$from, $to])
+            ->selectRaw("COALESCE(SUM(CASE WHEN transactions.transaction_type = 'deliveryExpense'
+                THEN COALESCE(transactions.credit, 0) + COALESCE(transactions.debit, 0)
+                ELSE COALESCE(transactions.credit, 0) - COALESCE(transactions.debit, 0) END), 0) as total")
+            ->value('total');
+    }
+
     public function delivery($id)
     {
         // Delivery Expense
@@ -305,6 +323,7 @@ class TransactionRepository implements GlobalInterface
             ->leftJoin('banks', 'banks.bank_id', '=', 'transactions.bank_id')
             ->leftJoin('heads as bhead', 'bhead.head_id', 'banks.head_id')
             ->where('transactions.transaction_to', 'expense')
+            ->where('transactions.transaction_type', 'deliveryExpense')
             ->select('*', 'bhead.name as bname', 'heads.name', 'transactions.description')
             ->get();
     }
@@ -685,10 +704,45 @@ class TransactionRepository implements GlobalInterface
             ->where('transactions.transaction_to', 'customer')
             ->get();
 
-        $return = $deliveries->concat($transactions);
+        $return = $deliveries->concat($this->customerReturns($id)->get())->concat($transactions);
         $sorted = $return->sortBy('timestamp');
 
         return $sorted;
+    }
+
+    /**
+     * Delivery returns of a customer as ledger rows: the returned quantity at the order's own price,
+     * as a credit (the customer owes that much less). Same order line as the delivery itself; the
+     * delivery's freight is not given back.
+     */
+    private function customerReturns($id): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('delivery_returns')
+            ->select(
+                'delivery_returns.delivery_return_id',
+                'delivery_returns.return_no as delivery_return_no',
+                'delivery_returns.return_date',
+                'deliveries.delivery_no as returned_delivery_no',
+                'delivery_returns.created_at as timestamp',
+                DB::raw('COALESCE(SUM(order_items.price * delivery_return_items.quantity), 0) as credit')
+            )
+            ->join('deliveries', 'deliveries.delivery_id', '=', 'delivery_returns.delivery_id')
+            ->join('stocks', 'stocks.stock_id', '=', 'deliveries.stock_id')
+            ->join('orders', 'orders.order_id', '=', 'stocks.order_id')
+            ->leftJoin('delivery_return_items', 'delivery_return_items.delivery_return_id', '=', 'delivery_returns.delivery_return_id')
+            ->leftJoin('stock_items', 'stock_items.stock_item_id', '=', 'delivery_return_items.stock_item_id')
+            ->leftJoin('order_items', function ($join) {
+                $join->on('order_items.order_id', '=', DB::raw('COALESCE(stock_items.order_id, stocks.order_id)'))
+                    ->on('order_items.product_type_id', '=', 'stock_items.product_type_id');
+            })
+            ->where('orders.customer_id', $id)
+            ->groupBy('delivery_returns.delivery_return_id');
+    }
+
+    /** What the customer owes (positive = receivable): the customer ledger's rows, one rule for every screen. */
+    public function customerReceivable(iterable $rows): float
+    {
+        return round(-collect($rows)->sum(fn ($row) => $this->customerLedgerAmount($row)), 2);
     }
 
     public function cDetailFilter($id, $dfrom, $dto)
@@ -725,8 +779,10 @@ class TransactionRepository implements GlobalInterface
             ->get();
 
         $before = $deliveries(fn ($q) => $q->where('stocks.stock_date', '<', $dfrom))
+            ->concat($this->customerReturns($id)->where('delivery_returns.return_date', '<', $dfrom)->get())
             ->concat($transactions(fn ($q) => $q->where('transactions.transaction_date', '<', $dfrom)));
         $transactionsBetween = $deliveries(fn ($q) => $q->whereBetween('stocks.stock_date', [$dfrom, $dto]))
+            ->concat($this->customerReturns($id)->whereBetween('delivery_returns.return_date', [$dfrom, $dto])->get())
             ->concat($transactions(fn ($q) => $q->whereBetween('transactions.transaction_date', [$dfrom, $dto])))
             ->sortBy('timestamp');
 
@@ -743,7 +799,8 @@ class TransactionRepository implements GlobalInterface
     /**
      * What one customer ledger row adds to the running balance (customerDetail.blade.php rule):
      * a journal voucher +/- its cc_amount (credit voucher +, charge -), a payment + its customer
-     * currency amount (cc_amount, else debit), anything else (delivery, opening) - debit + credit.
+     * currency amount (cc_amount, else debit), anything else (delivery, delivery return, opening)
+     * - debit + credit.
      */
     public function customerLedgerAmount($row): float
     {
@@ -893,55 +950,53 @@ class TransactionRepository implements GlobalInterface
         }
     }
 
+    /**
+     * Expenses of one delivery (Edit Delivery). Only this delivery's own deliveryExpense entries are
+     * read, changed or removed: order_id also holds purchase / order / payment ids on other entries,
+     * so it never identifies a delivery expense by itself.
+     */
     public function updateDE($id, array $data)
     {
-        // Update Delivery Expense
-        $existingItems = Transaction::where('order_id', $id)->get();
+        $existing = Transaction::where('order_id', $id)
+            ->where('transaction_to', 'expense')
+            ->where('transaction_type', 'deliveryExpense')
+            ->get()->keyBy('transaction_id');
 
-        // Get transaction IDs from data (if they exist)
-        $dataTransactionIds = $data['transaction_id'] ?? [];
-
-        foreach ($existingItems as $existingItem) {
-            // Check if combination does not exist in the provided data
-            if (! in_array($existingItem->transaction_id, $dataTransactionIds)) {
-                Transaction::where('transaction_id', $existingItem->transaction_id)->delete();
+        $postedIds = array_map('intval', (array) ($data['transaction_id'] ?? []));
+        foreach ($existing as $transactionId => $item) {
+            if (! in_array((int) $transactionId, $postedIds, true)) {
+                $item->delete(); // through the model, so the Activity Log records it
             }
         }
 
-        // Check if debit array exists before processing
-        if (isset($data['debit']) && is_array($data['debit'])) {
-            // Assuming you have an array of product_type_ids and material_ids indexed similarly to quantities
-            foreach ($data['debit'] as $key => $debit) {
-                // Assuming you have these arrays in your $data and they are indexed accordingly
-                $payee = $data['payee_id'][$key] ?? null;
-                $bank = $data['bank_id'][$key] ?? 0;
-                $remark = $data['remarks'][$key] ?? null;
-                $tid = $data['transaction_id'][$key] ?? 0;
-
-                // Validate that both $ptid and $mid are not null
-                if ($debit !== null) {
-                    $tItems = [
-                        'transaction_to' => 'expense',
-                        'transaction_date' => $data['stock_date'],
-                        'transaction_type' => 'deliveryExpense',
-                        'order_id' => $id,
-                        'bank_id' => $bank,
-                        'debit' => $debit,
-                        'payee_id' => $payee,
-                        'payee_bank_id' => '0',
-                        'description' => $remark,
-                    ];
-
-                    $transaction = Transaction::where('transaction_id', $tid)->first();
-                    if ($transaction) {
-                        $transaction->update($tItems);
-                    } else {
-                        if ($debit > 0) {
-                            $tItems['created_by'] = auth()->id();
-                            Transaction::create($tItems);
-                        }
-                    }
-                }
+        // The form posts the amounts as debit[]
+        foreach ((array) ($data['debit'] ?? []) as $key => $amount) {
+            if ($amount === null || $amount === '') {
+                continue;
+            }
+            $current = $existing->get((int) ($data['transaction_id'][$key] ?? 0));
+            if (! $current && (float) $amount <= 0) {
+                continue;
+            }
+            // Money paid out: credit. An entry saved before 2026-12-18 may still hold its amount in
+            // debit; it keeps that side until finance:fix-entry-sides corrects all of them together.
+            $oldSide = $current && (float) $current->debit > 0 && (float) $current->credit <= 0;
+            $row = [
+                'transaction_to' => 'expense',
+                'transaction_date' => $data['stock_date'],
+                'transaction_type' => 'deliveryExpense',
+                'order_id' => $id,
+                'bank_id' => $data['bank_id'][$key] ?? 0,
+                'debit' => $oldSide ? $amount : null,
+                'credit' => $oldSide ? null : $amount,
+                'payee_id' => $data['payee_id'][$key] ?? null,
+                'payee_bank_id' => '0',
+                'description' => $data['remarks'][$key] ?? null,
+            ];
+            if ($current) {
+                $current->update($row);
+            } else {
+                Transaction::create($row + ['created_by' => auth()->id()]);
             }
         }
     }
@@ -975,6 +1030,11 @@ class TransactionRepository implements GlobalInterface
             $name = DB::table('assets')->where('transaction_id', $id)->value('asset_name');
 
             return $impact->block('it was posted by '.$register[0].' "'.$name.'" (edit or delete that entry under Finance > '.$register[1].' instead)');
+        }
+        if ($transaction->journal_voucher_id) {
+            $jvNo = DB::table('journal_vouchers')->where('journal_voucher_id', $transaction->journal_voucher_id)->value('jv_no');
+
+            return $impact->block('it is a line of journal voucher '.$jvNo.' (edit or delete that voucher instead)');
         }
         if ($type === 'generalVoucher') {
             $payments = Transaction::where('voucher_id', $id)->where('transaction_type', 'payment')->pluck('transaction_id');
@@ -1133,6 +1193,11 @@ class TransactionRepository implements GlobalInterface
             ->whereIn('delivery_id', $rows->where('transaction_type', 'deliveryExpense')->pluck('order_id')->filter())
             ->pluck('delivery_no', 'delivery_id');
         $expenseHeads = DB::table('heads')->whereIn('head_id', $rows->pluck('expense_head_id')->filter())->pluck('name', 'head_id');
+        // Journal voucher number of a voucher line, and of the voucher a payment settles
+        $voucherLines = $rows->pluck('voucher_id')->merge($rows->where('transaction_type', 'generalVoucher')->keys())->filter();
+        $voucherNos = $voucherLines->isEmpty() ? collect() : DB::table('transactions')
+            ->join('journal_vouchers', 'journal_vouchers.journal_voucher_id', '=', 'transactions.journal_voucher_id')
+            ->whereIn('transactions.transaction_id', $voucherLines)->pluck('journal_vouchers.jv_no', 'transactions.transaction_id');
         $registerNames = DB::table('assets')->whereIn('asset_id', $of(['asset', 'liability'])->pluck('payee_id'))->pluck('asset_name', 'asset_id');
 
         // "Cash" for bank_id 0, otherwise "Bank name - Account title - A/C number"
@@ -1146,7 +1211,7 @@ class TransactionRepository implements GlobalInterface
         };
         $amount = fn ($value) => $value !== null && (float) $value != 0 ? number_format((float) $value, 2) : null;
 
-        return $rows->map(function ($row) use ($all, $account, $amount, $vendors, $employees, $customers, $heads, $purchases, $orders, $deliveries, $expenseHeads, $registerNames) {
+        return $rows->map(function ($row) use ($all, $account, $amount, $vendors, $employees, $customers, $heads, $purchases, $orders, $deliveries, $expenseHeads, $registerNames, $voucherNos) {
             [$note, $cheque] = $this->splitCheque($row->description);
             $type = self::TYPE_LABELS[$row->transaction_type] ?? ucfirst((string) $row->transaction_type);
             // Employee loans carry their kind: a temporary advance against salary or a fixed (instalment) loan
@@ -1178,6 +1243,10 @@ class TransactionRepository implements GlobalInterface
 
             $details = ['Type' => $type, $partyLabel => $party];
             $parts = [];
+            $jvNo = $row->transaction_type === 'generalVoucher' ? $voucherNos->get($row->transaction_id) : null;
+            if ($jvNo) {
+                $details['Voucher No'] = $jvNo;
+            }
 
             if ($row->transaction_type === 'transfer') {
                 $pair = $all->get($row->transfer_pair_id);
@@ -1198,8 +1267,10 @@ class TransactionRepository implements GlobalInterface
                     $details['Delivery No'] = $deliveries->get($row->order_id);
                     $parts[] = 'Delivery '.$deliveries->get($row->order_id);
                 }
-                $details['Paid From'] = $account($row->bank_id);
-                $parts[] = 'paid from '.$account($row->bank_id);
+                if ($row->transaction_type !== 'generalVoucher') { // a journal voucher is not paid from anywhere
+                    $details['Paid From'] = $account($row->bank_id);
+                    $parts[] = 'paid from '.$account($row->bank_id);
+                }
             } else {
                 $named = $noAccount || in_array($row->transaction_to, ['asset', 'liability'], true); // "Asset - Delivery Van"
                 $parts[] = $type.($party ? ($named ? ' - ' : ($incoming ? ' from ' : ' to ')).$party : '');
@@ -1208,8 +1279,9 @@ class TransactionRepository implements GlobalInterface
                     $parts[] = 'Purchase '.$purchases->get($row->order_id);
                 } elseif (in_array($row->transaction_to, ['vendor', 'contractor'], true) && $row->transaction_type === 'payment' && ! empty($row->voucher_id)) {
                     // Payment of a journal voucher (the voucher put the amount on the payable balance)
-                    $details['Payment For'] = 'Journal Voucher #'.$row->voucher_id;
-                    $parts[] = 'Against Journal Voucher #'.$row->voucher_id;
+                    $voucher = 'Journal Voucher '.($voucherNos->get($row->voucher_id) ?? '#'.$row->voucher_id);
+                    $details['Payment For'] = $voucher;
+                    $parts[] = 'Against '.$voucher;
                 } elseif ($row->transaction_to === 'vendor' && $row->transaction_type === 'payment') {
                     // Vendor payment not linked to a purchase
                     $details['Payment For'] = 'General Payment';
@@ -1241,6 +1313,9 @@ class TransactionRepository implements GlobalInterface
                 }
             }
 
+            if ($jvNo) {
+                $parts[] = $jvNo;
+            }
             $details['Cheque No'] = $cheque;
             $details['Description'] = $note;
             if ($cheque) {
@@ -1293,6 +1368,7 @@ class TransactionRepository implements GlobalInterface
      *   transaction       type + purchase / order, account, cheque, note (see describe(); the party is the ledger itself)
      *   purchase (vendor) "Purchase P2611003 received: Spatula Plastic Handle (160 MM) x 100, ..."
      *   return (vendor)   "Return R-1 on purchase P2611003: Aluminium x 25"
+     *   delivery return   "Return DR-2612-001 of delivery SLE-D001-26: Funnel (20MM) x 2"
      *   delivery          "Delivery SLE-D001-26 · Order X (job) · Funnel (20MM) x 10 · incl. freight 20.00"
      *
      * @return Collection<int|string, string> keyed like $rows
@@ -1335,6 +1411,16 @@ class TransactionRepository implements GlobalInterface
             ->selectRaw("return_materials.return_id as doc_id, {$itemName} as item, SUM(return_materials.quantity) as qty")
             ->get()->groupBy('doc_id');
 
+        $customerReturnIds = $rows->pluck('delivery_return_id')->filter();
+        $customerReturnItems = $customerReturnIds->isEmpty() ? collect() : $withNames(
+            DB::table('delivery_return_items')->join('stock_items', 'stock_items.stock_item_id', '=', 'delivery_return_items.stock_item_id'),
+            'stock_items.product_type_id', 'stock_items.material_id'
+        )
+            ->whereIn('delivery_return_items.delivery_return_id', $customerReturnIds)
+            ->groupBy('delivery_return_items.delivery_return_id', 'stock_items.product_type_id', 'stock_items.material_id', DB::raw($itemName))
+            ->selectRaw("delivery_return_items.delivery_return_id as doc_id, {$itemName} as item, SUM(delivery_return_items.quantity) as qty")
+            ->get()->groupBy('doc_id');
+
         $deliveryItems = $deliveryStockIds->isEmpty() ? collect() : $withNames(
             DB::table('stock_items'),
             'stock_items.product_type_id', 'stock_items.material_id'
@@ -1360,11 +1446,16 @@ class TransactionRepository implements GlobalInterface
             return $shown.($items->count() > 4 ? ', +'.($items->count() - 4).' more' : '');
         };
 
-        return $rows->map(function ($row) use ($info, $purchaseItems, $returnItems, $deliveryItems, $deliveries, $itemList) {
+        return $rows->map(function ($row) use ($info, $purchaseItems, $returnItems, $customerReturnItems, $deliveryItems, $deliveries, $itemList) {
             if (! empty($row->transaction_id)) {
                 $item = $info->get($row->transaction_id);
 
                 return $item ? trim($item->type.($item->summary !== '' ? ' · '.$item->summary : '')) : 'Transaction';
+            }
+            if (! empty($row->delivery_return_id)) {
+                $items = $itemList($customerReturnItems->get($row->delivery_return_id));
+
+                return 'Return '.$row->delivery_return_no.' of delivery '.($row->returned_delivery_no ?? '-').($items ? ': '.$items : '');
             }
             if (! empty($row->return_id)) {
                 $items = $itemList($returnItems->get($row->return_id));

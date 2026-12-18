@@ -98,6 +98,17 @@ if (! function_exists('generateVoucherByType')) {
     }
 }
 
+if (! function_exists('voucherNo')) {
+    /**
+     * Voucher number of a transaction: SLE-{year of the transaction}-{id}, e.g. SLE-2026-0042
+     * (prefix TXN on the ledgers). The year is the entry's own, so a printed number never changes.
+     */
+    function voucherNo($transactionId, $date, string $prefix = 'SLE'): string
+    {
+        return $prefix.'-'.formatDate($date, date('Y'), 'Y').'-'.str_pad((string) $transactionId, 4, '0', STR_PAD_LEFT);
+    }
+}
+
 if (! function_exists('printLogoUrl')) {
     /**
      * URL of the logo for printed documents, built from the request's own base URL

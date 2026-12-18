@@ -105,6 +105,7 @@ class TransactionalDataReset
                 'table' => 'transactions', 'label' => 'Financial transactions (payments, receipts, expenses, JVs, wages, salaries, loans, transfers, adjustments)',
                 'group' => 'Finance', 'query' => fn () => DB::table('transactions')->where('transaction_type', '!=', 'openingBalance'),
             ],
+            ['table' => 'journal_vouchers', 'label' => 'Journal vouchers', 'group' => 'Finance', 'query' => $all('journal_vouchers')],
             ['table' => 'assets', 'label' => 'Asset transactions', 'group' => 'Finance', 'query' => $all('assets')],
         ];
     }
