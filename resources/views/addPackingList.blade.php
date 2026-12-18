@@ -163,5 +163,5 @@
   var deliveryProducts = @json($deliveryItems);
 </script>
 
-<script src="{{ URL::asset('assets/js/packing-list.js') }}"></script>
+<script src="{{ URL::asset('assets/js/packing-list.js') }}?v={{ @filemtime(public_path('assets/js/packing-list.js')) }}"></script>
 @endsection

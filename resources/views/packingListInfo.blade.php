@@ -116,15 +116,15 @@
                           <td>{{ $itemIndex + 1 }}</td>
                           <td>{{ $item->article_no }}</td>
                           <td>{{ $item->name }}</td>
-                          <td>{{ $item->pcs_each_carton }}</td>
-                          <td><strong>{{ $item->pcs_each_carton * ($carton->carton_to - $carton->carton_from + 1) }}</strong></td>
+                          <td>{{ number_format($item->pcs_each_carton, 2) }}</td>
+                          <td><strong>{{ number_format($item->pcs_each_carton * ($carton->carton_to - $carton->carton_from + 1), 2) }}</strong></td>
                         </tr>
                         @endforeach
                       </tbody>
                       <tfoot>
                         <tr class="table-active">
                           <td colspan="4" class="text-right"><strong>Group Total:</strong></td>
-                          <td><strong>{{ $carton->items->sum(function($item) use ($carton) { return $item->pcs_each_carton * ($carton->carton_to - $carton->carton_from + 1); }) }}</strong></td>
+                          <td><strong>{{ number_format($carton->items->sum(function($item) use ($carton) { return $item->pcs_each_carton * ($carton->carton_to - $carton->carton_from + 1); }), 2) }}</strong></td>
                         </tr>
                       </tfoot>
                     </table>
@@ -155,7 +155,7 @@
                       <div class="col-md-6 text-right">
                         <h5>Grand Total Pieces</h5>
                         <h3 class="text-black">
-                          {{ $cartons->sum(fn($c) => $c->items->sum(fn($item) => $item->pcs_each_carton * ($c->carton_to - $c->carton_from + 1))) }}
+                          {{ number_format($cartons->sum(fn($c) => $c->items->sum(fn($item) => $item->pcs_each_carton * ($c->carton_to - $c->carton_from + 1))), 2) }}
                         </h3>
                       </div>
                     </div>

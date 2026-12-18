@@ -56,8 +56,8 @@
                 </td>
             @endif
             <td>{{ $item->name }}</td>
-            <td class="num">{{ number_format($item->pcs_each_carton) }}</td>
-            <td class="num">{{ number_format($item->pcs_each_carton * $cartonQty) }}</td>
+            <td class="num">{{ number_format($item->pcs_each_carton, 2) }}</td>
+            <td class="num">{{ number_format($item->pcs_each_carton * $cartonQty, 2) }}</td>
             @if($hasWeight)
                 <td class="num">@if($index === 0 && $cartonWeight > 0){{ number_format($cartonWeight, 2) }}@endif</td>
             @endif
@@ -70,7 +70,7 @@
                 @if($carton->box_dimension)Box Dimension: {{ $carton->box_dimension }}@endif
             </td>
             <td colspan="2" class="text-right" style="font-weight:bold;">Group Total</td>
-            <td class="num" style="font-weight:bold;">{{ number_format($cartonTotal) }}</td>
+            <td class="num" style="font-weight:bold;">{{ number_format($cartonTotal, 2) }}</td>
             @if($hasWeight)
                 <td class="num" style="font-weight:bold;">@if($cartonWeight > 0){{ number_format($cartonWeight, 2) }}@endif</td>
             @endif
@@ -101,7 +101,7 @@
     <tfoot>
         <tr>
             <td colspan="3" class="text-right">Total{{ $hasWeight ? ' (Pcs and Weight)' : ' Pcs' }}</td>
-            <td class="num">{{ number_format($grandTotalPieces) }}</td>
+            <td class="num">{{ number_format($grandTotalPieces, 2) }}</td>
             @if($hasWeight)
                 <td class="num">{{ number_format($grandTotalWeight, 2) }}</td>
             @endif

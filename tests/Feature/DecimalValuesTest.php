@@ -11,7 +11,7 @@ use Tests\TestCase;
 /**
  * 2026-12-02: prices, quantities and amounts take any value with up to 2 decimal places
  * (10.37, 10.99 - not only .25 / .50 steps), are stored and calculated at 2 places and shown
- * with 2 places (450.00). Counts (cartons, pieces per carton, pallets, ages, years) stay whole
+ * with 2 places (450.00). Counts (cartons, pallets, ages, years) stay whole
  * numbers; per-piece recipe ratios keep their finer precision.
  */
 class DecimalValuesTest extends TestCase

@@ -81,8 +81,8 @@ class PackingListController extends Controller
             'groups.*.box_weight' => 'nullable|numeric|min:0|decimal:0,2',
             'groups.*.products' => 'required|array|min:1',
             'groups.*.products.*.product_id' => 'required|exists:products,product_id',
-            'groups.*.products.*.pcs_each_carton' => 'required|integer|min:1',
-            'groups.*.products.*.total_pcs' => 'required|integer|min:1',
+            'groups.*.products.*.pcs_each_carton' => 'required|numeric|min:0.01|decimal:0,2',
+            'groups.*.products.*.total_pcs' => 'required|numeric|min:0.01|decimal:0,2',
             'groups.*.products.*.instance_id' => 'nullable|string',
         ]);
 
@@ -110,7 +110,7 @@ class PackingListController extends Controller
                     ];
                 }
 
-                $productAllocations[$productId]['total_allocated'] += $pcsEachCarton;
+                $productAllocations[$productId]['total_allocated'] = round($productAllocations[$productId]['total_allocated'] + $pcsEachCarton, 2);
             }
         }
 
@@ -252,8 +252,8 @@ class PackingListController extends Controller
             'groups.*.box_weight' => 'nullable|numeric|min:0|decimal:0,2',
             'groups.*.products' => 'required|array|min:1',
             'groups.*.products.*.product_id' => 'required|exists:products,product_id',
-            'groups.*.products.*.pcs_each_carton' => 'required|integer|min:1',
-            'groups.*.products.*.total_pcs' => 'required|integer|min:1',
+            'groups.*.products.*.pcs_each_carton' => 'required|numeric|min:0.01|decimal:0,2',
+            'groups.*.products.*.total_pcs' => 'required|numeric|min:0.01|decimal:0,2',
             'groups.*.products.*.instance_id' => 'nullable|string',
         ]);
 
@@ -281,7 +281,7 @@ class PackingListController extends Controller
                     ];
                 }
 
-                $productAllocations[$productId]['total_allocated'] += $pcsEachCarton;
+                $productAllocations[$productId]['total_allocated'] = round($productAllocations[$productId]['total_allocated'] + $pcsEachCarton, 2);
             }
         }
 

@@ -281,11 +281,11 @@ document.addEventListener('DOMContentLoaded', function () {
                         <label class="mb-0">Pcs Each Carton</label>
                         <input type="number" class="form-control form-control-sm pcs-each-carton"
                                name="groups[${groupArrayIndex}][products][${productCount}][pcs_each_carton]"
-                               min="1" value="${pcsValue}" required>
+                               min="0.01" step="0.01" value="${pcsValue}" required>
                     </div>
                     <div class="col-md-3">
                         <label class="mb-0">Total Pcs (Delivered)</label>
-                        <div class="total-pcs-display font-weight-bold text-dark">${displayTotalPcs}</div>
+                        <div class="total-pcs-display font-weight-bold text-dark">${erpMoney(displayTotalPcs)}</div>
                     </div>
                     <div class="col-md-2">
                         <button type="button" class="btn btn-sm btn-danger remove-product" title="Remove from group">
@@ -356,8 +356,8 @@ document.addEventListener('DOMContentLoaded', function () {
             items.forEach((item) => {
                 const productId = item.dataset.productId;
                 const instanceId = item.dataset.instanceId;
-                const totalPcs = parseInt(item.dataset.totalPcs) || 0;
-                const pcsEachCarton = parseInt(item.querySelector('.pcs-each-carton').value) || 0;
+                const totalPcs = erpNumber(item.dataset.totalPcs) || 0;
+                const pcsEachCarton = erpNumber(item.querySelector('.pcs-each-carton').value) || 0;
 
                 if (!instances[productId]) {
                     instances[productId] = {
@@ -383,6 +383,12 @@ document.addEventListener('DOMContentLoaded', function () {
         const summaryDiv = document.getElementById('splitSummary');
         const summaryContent = document.getElementById('splitSummaryContent');
 
+        // The pages have no summary box at present; without this check the script stopped here on
+        // load and the checks before submit (below) were never attached.
+        if (!summaryDiv || !summaryContent) {
+            return;
+        }
+
         let hasSplits = false;
         let summaryHtml = '';
 
@@ -395,17 +401,17 @@ document.addEventListener('DOMContentLoaded', function () {
                 let instancesHtml = '';
 
                 product.instances.forEach((instance, index) => {
-                    totalAllocated += instance.pcsEachCarton;
-                    instancesHtml += `<span class="badge badge-secondary mr-2">Group ${index + 1}: ${instance.pcsEachCarton} pcs</span>`;
+                    totalAllocated = erpRound2(totalAllocated + instance.pcsEachCarton);
+                    instancesHtml += `<span class="badge badge-secondary mr-2">Group ${index + 1}: ${erpMoney(instance.pcsEachCarton)} pcs</span>`;
                 });
 
-                const remaining = product.totalDelivered - totalAllocated;
+                const remaining = erpRound2(product.totalDelivered - totalAllocated);
                 const statusClass = remaining < 0 ? 'text-danger' : (remaining === 0 ? 'text-success' : 'text-warning');
 
                 summaryHtml += `
                     <div class="mb-2">
                         <strong>${product.name}</strong><br>
-                        <small>Delivered: ${product.totalDelivered} pcs | Allocated: ${totalAllocated} pcs | Remaining: <span class="${statusClass}">${remaining} pcs</span></small><br>
+                        <small>Delivered: ${erpMoney(product.totalDelivered)} pcs | Allocated: ${erpMoney(totalAllocated)} pcs | Remaining: <span class="${statusClass}">${erpMoney(remaining)} pcs</span></small><br>
                         ${instancesHtml}
                     </div>
                 `;
@@ -445,7 +451,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // Validate that pcs_each_carton is filled for all products
             items.forEach((item) => {
                 const pcsInput = item.querySelector('.pcs-each-carton');
-                if (!pcsInput.value || parseInt(pcsInput.value) < 1) {
+                if (!pcsInput.value || erpNumber(pcsInput.value) <= 0) {
                     e.preventDefault();
                     alert(`Carton Group ${index + 1}: Please enter a valid "Pcs Each Carton" value for ${item.dataset.productName}`);
                     hasError = true;
@@ -464,12 +470,12 @@ document.addEventListener('DOMContentLoaded', function () {
             let totalAllocated = 0;
 
             product.instances.forEach((instance) => {
-                totalAllocated += instance.pcsEachCarton;
+                totalAllocated = erpRound2(totalAllocated + instance.pcsEachCarton);
             });
 
-            if (totalAllocated > product.totalDelivered) {
+            if (erpMore(totalAllocated, product.totalDelivered)) {
                 e.preventDefault();
-                alert(`Product "${product.name}": Total allocated (${totalAllocated}) exceeds delivered quantity (${product.totalDelivered})`);
+                alert(`Product "${product.name}": Total allocated (${erpMoney(totalAllocated)}) exceeds delivered quantity (${erpMoney(product.totalDelivered)})`);
                 hasError = true;
             }
         }
