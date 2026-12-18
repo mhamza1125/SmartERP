@@ -86,4 +86,26 @@ class WagesWorkLogTest extends TestCase
         $this->assertEqualsWithDelta(40, $lines->sum('total_wages'), 0.001);
         $this->get(route('wages.show', $stockId))->assertOk()->assertSee('40.00');
     }
+
+    public function test_wages_popup_can_be_printed_with_its_amounts(): void
+    {
+        $vendorId = (int) DB::table('vendors')->where('vendor_type', '1')->value('vendor_id');
+        $employeeId = (int) DB::table('employees')->value('employee_id');
+        $work = (string) $this->stageId;
+        $dates = ['dfrom' => '2031-05-01', 'dto' => '2031-05-31'];
+        foreach ([['vendor', $vendorId, 'vendor'], ['employee', $employeeId, 'employee']] as [$table, $id, $name]) {
+            $stockId = $this->receiving($table, $id, [[$work, '25'], [$work, '30.25'], ['0', '99']]);
+            $print = route("{$name}.wages.print", [$id, $stockId]);
+
+            $this->get(route("{$name}.detail", $id))->assertOk()->assertSee($print);
+            $this->get($print)->assertOk()->assertSee('Wages Slip')->assertSee('100.00')->assertSee('121.00')->assertSee('221.00')->assertDontSee('396.00');
+            $this->post(route("{$name}.filter", $id), $dates)->assertOk()->assertSee(route("{$name}.wages.print", [$id, $stockId] + $dates));
+            $this->get(route("{$name}.wages.print", [$id, $stockId] + $dates))->assertOk()->assertSee('221.00');
+            $this->get(route("{$name}.wages.print", [$id, 999999999]))->assertNotFound();
+
+            // long receipts use the full-page layout
+            $long = $this->receiving($table, $id, array_fill(0, 8, [$work, '1']));
+            $this->get(route("{$name}.wages.print", [$id, $long]))->assertOk()->assertSee('32.00');
+        }
+    }
 }

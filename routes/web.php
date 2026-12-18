@@ -565,7 +565,9 @@ Route::get('/productMaterial/print/{id}', [ProductMaterialController::class, 'pr
 Route::get('/stock/print', [StockController::class, 'printStock'])->name('stock.print');
 Route::get('/cLedger/print/{id}', [CustomerController::class, 'printCustomerLedger'])->name('customer.ledger.print');
 Route::get('/eLedger/print/{id}', [EmployeeController::class, 'printEmployeeLedger'])->name('employee.ledger.print');
+Route::get('/eLedger/{id}/wages/{stockId}/print', [EmployeeController::class, 'printWages'])->name('employee.wages.print');
 Route::get('/vLedger/print/{id}', [VendorController::class, 'printVendorLedger'])->name('vendor.ledger.print');
+Route::get('/vLedger/{id}/wages/{stockId}/print', [VendorController::class, 'printWages'])->name('vendor.wages.print');
 Route::get('/expense/print/{id}', [TransactionController::class, 'printExpense'])->name('expense.print');
 Route::get('/brs/print/{id}', [TransactionController::class, 'printBRS'])->name('brs.print');
 Route::get('/transfer/print/{id}', [TransactionController::class, 'printTransfer'])->name('transfer.print');

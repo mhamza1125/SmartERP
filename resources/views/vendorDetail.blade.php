@@ -157,6 +157,7 @@
                                     <button type="button" class="btn btn-sm btn-outline-info" data-toggle="modal" data-target="#wagesModal{{ $item->stock_id }}">
                                       <i class="fas fa-info-circle"></i> Info
                                     </button>
+                                    <a href="{{ route('vendor.wages.print', [$vendor['vendor_id'], $item->stock_id] + (!empty($dfrom) && !empty($dto) ? ['dfrom' => $dfrom, 'dto' => $dto] : [])) }}" class="btn btn-sm btn-outline-info" target="_blank">Print</a>
                                   @endif
                                 </div>
                             @else
@@ -257,6 +258,7 @@
               @if(isset($item->stock_id))
                 @if(auth()->user()->can('show', App\Models\Stock::class))<a href="{{ route('stock.show', $item->stock_id) }}" class="btn btn-info">View Full Issuance</a>@endif
               @endif
+              <a href="{{ route('vendor.wages.print', [$vendor['vendor_id'], $item->stock_id] + (!empty($dfrom) && !empty($dto) ? ['dfrom' => $dfrom, 'dto' => $dto] : [])) }}" class="btn btn-primary" target="_blank"><i class="fas fa-print"></i> Print</a>
               <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
             </div>
           </div>

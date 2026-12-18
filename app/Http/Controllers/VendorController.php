@@ -314,6 +314,23 @@ class VendorController extends Controller
         ]);
     }
 
+    /** Print the wages of one work receipt: the same row and lines as the ledger's Info popup. */
+    public function printWages(Request $request, $id, $stockId)
+    {
+        $this->authorize('contractors_show', Vendor::class);
+        $this->authorize('show', Transaction::class);
+        $vendor = $this->vendorRepository->get($id);
+        abort_unless($vendor['vendor_type'] == 1, 404); // only contractors earn wages
+        $wages = $this->getContractorWages($id, $request->input('dfrom'), $request->input('dto'))->firstWhere('stock_id', (int) $stockId);
+        abort_unless($wages, 404);
+
+        return view('print.wages', [
+            'wages' => $wages,
+            'partyLabel' => 'Contractor',
+            'party' => $vendor['vendor_no'].' - '.$vendor['fname'],
+        ]);
+    }
+
     /**
      * Get wages data for a contractor
      */
