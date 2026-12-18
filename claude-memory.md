@@ -286,7 +286,7 @@ Linked to a purchase (`order_id` = purchase_id), a General Payment (`order_id` =
 - `expenseTotal($from, $to)` = the Expense page total including delivery expenses and bank charges; the dashboard uses it
 - Customer balance = `customerReceivable()`; delivery returns reduce it at the order price, freight is not refunded
 - Voucher numbers: `voucherNo($id, $date)` (the transaction's own year), never `date('y')`
-- Type `wages` means two things in the party ledgers: wages earned (built from a work receipt, `transaction_id` null, has `stock_id`) and wages paid (a transaction). Paid rows have View + Print; check `transaction_id` first. Earned rows: Info popup + Print = `print/wages` (Wages Slip, `vendor.wages.print` / `employee.wages.print`), built from the ledger's own wage row
+- Type `wages` means two things in the party ledgers: wages earned (built from a work receipt, `transaction_id` null, has `stock_id`) and wages paid (a transaction). Paid rows have View (Print is on that page); no Print buttons in the ledger rows (owner, 2026-12-18); check `transaction_id` first. Earned rows: Info popup, with Print inside it = `print/wages` (Wages Slip, `vendor.wages.print` / `employee.wages.print`), built from the ledger's own wage row
 
 ### Journal vouchers are non-cash (user decision 2026-11-19)
 - An invoice is posted as a JV (vendor Credit Voucher): it changes only the party's payable, never cash / bank. Cash / bank move only when Pay Vendor pays it.

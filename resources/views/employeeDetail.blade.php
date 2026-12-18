@@ -157,7 +157,6 @@
                             @if(auth()->user()->can('show', App\Models\Transaction::class))
                               <div class="btn-group mt-1">
                                 <a href="{{ route('transaction.showEPayment', $item->transaction_id) }}" class="btn btn-info btn-sm">View</a>
-                                <a href="{{ route('payment.print', $item->transaction_id) }}" class="btn btn-outline-info btn-sm" target="_blank">Print</a>
                               </div>
                             @endif
                           @elseif($item->transaction_type == 'wages')
@@ -169,7 +168,6 @@
                                 <button type="button" class="btn btn-sm btn-outline-info" data-toggle="modal" data-target="#wagesModal{{ $item->stock_id }}">
                                   <i class="fas fa-info-circle"></i> Info
                                 </button>
-                                <a href="{{ route('employee.wages.print', [$employee['employee_id'], $item->stock_id] + (!empty($dfrom) && !empty($dto) ? ['dfrom' => $dfrom, 'dto' => $dto] : [])) }}" class="btn btn-sm btn-outline-info" target="_blank">Print</a>
                               @endif
                             </div>
                           @elseif($item->transaction_type == 'salary')

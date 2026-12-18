@@ -261,7 +261,7 @@ class FinanceCorrectionsTest extends TestCase
         $this->artisan('finance:fix-entry-sides', ['--apply' => true, '--except' => (string) $left->transaction_id])->expectsOutputToContain('Nothing to correct')->assertSuccessful();
     }
 
-    public function test_paid_wages_can_be_viewed_and_printed_from_the_ledger(): void
+    public function test_paid_wages_open_from_the_ledger_and_print_from_their_view_page(): void
     {
         $contractor = (int) DB::table('vendors')->where('vendor_type', '1')->value('vendor_id');
         $employee = (int) DB::table('employees')->value('employee_id');
@@ -269,7 +269,7 @@ class FinanceCorrectionsTest extends TestCase
             $paid = $this->entry(['transaction_to' => $party, 'transaction_type' => 'wages', 'payee_id' => $id, 'credit' => 432.10]);
             $print = route('payment.print', $paid->transaction_id);
 
-            $this->get(route($ledger, $id))->assertOk()->assertSee($print)->assertSee(route($view, $paid->transaction_id));
+            $this->get(route($ledger, $id))->assertOk()->assertSee(route($view, $paid->transaction_id))->assertDontSee($print); // printed from its View page
             $this->get(route($view, $paid->transaction_id))->assertOk()->assertSee($print);
             $this->get($print)->assertOk()->assertSee('Payment Voucher')->assertSee('432.10');
         }
