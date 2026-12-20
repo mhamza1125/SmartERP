@@ -207,7 +207,7 @@ Additional domain-specific methods are added per repository beyond these five.
   - `balanceQuery()` unions them in. Both models log activity.
   - `stock:backfill-batches --fresh` must not be used after manual reservations or splits.
 - **Order status "To Make"** = remaining − reserved at the line's stage − reserved at other stages − in the order's open PTCs (`StockBatchRepository::orderProgress`, `PtcStockRepository::orderWorkInProgress` / `workInProgress` = outstanding issued + PTC stock).
-- `orderRemainingItems` counts delivered/returned per line order (`stock_items.order_id`, falling back to the header order).
+- `orderRemainingItems` counts delivered/returned per line order (`stock_items.order_id`, falling back to the header order). The Order Status page and the Production Order print (Ordered / Delivered net of returns / Remaining, 2026-12-20) both read it.
 - **Requirements report** (`StockRequirementRepository`):
   - each confirmed order's shortfall after its own reserved stock and PTCs, minus free stock and PTCs without an order
   - PTCs count their actual pieces in production, not the planned `[QTY:n]`

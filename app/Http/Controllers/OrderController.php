@@ -286,6 +286,8 @@ class OrderController extends Controller
             'order'     => $order,
             'orderItem' => $orderItem,
             'stockData' => $stockData,
+            // Delivered (less returned) and remaining per line: the Order Status page's own figures
+            'progress' => $this->stockItemRepository->orderRemainingItems($id)->keyBy('order_item_id'),
         ]);
     }
 

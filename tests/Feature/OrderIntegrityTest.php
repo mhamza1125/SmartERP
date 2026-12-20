@@ -218,4 +218,30 @@ class OrderIntegrityTest extends TestCase
         $this->post(route('order.store'), $base + ['order_status' => Order::STATUS_DELIVERED])->assertSessionHasErrors('order_status');
         $this->post(route('order.store'), $base + ['order_status' => Order::STATUS_CONFIRMED])->assertSessionHasNoErrors();
     }
+
+    public function test_production_order_print_follows_deliveries_and_returns(): void
+    {
+        $figures = function (): array {
+            $page = $this->get(route('order.production', $this->order->order_id))->assertOk()->assertSee('Delivered')->assertSee('Remaining');
+            $line = $page->viewData('progress')[$this->line(0)->order_item_id];
+
+            return [(float) $line->net_delivered_quantity, (float) $line->remaining_quantity, $page];
+        };
+        [$delivered, $remaining] = $figures();
+        $this->assertEquals([0, 20], [$delivered, $remaining]);
+
+        $this->deliverFive();
+        [$delivered, $remaining, $page] = $figures();
+        $this->assertEquals([5, 15], [$delivered, $remaining]);
+        $page->assertSee('<td class="num">5.00</td>', false)->assertSee('<strong>15.00</strong>', false);
+        $this->assertEquals(20, $page->viewData('progress')[$this->line(1)->order_item_id]->remaining_quantity, 'the other line is untouched');
+
+        $returnId = DB::table('delivery_returns')->insertGetId(['return_no' => 'DR-ZZ-P', 'delivery_id' => DB::table('deliveries')->value('delivery_id'),
+            'return_date' => '2026-01-06', 'return_reason' => 'test', 'created_by' => 1]);
+        $stockItemId = DB::table('stock_items')->join('stocks', 'stocks.stock_id', '=', 'stock_items.stock_id')->where('stocks.order_id', $this->order->order_id)->value('stock_item_id');
+        DB::table('delivery_return_items')->insert(['delivery_return_id' => $returnId, 'stock_item_id' => $stockItemId, 'quantity' => 2, 'created_by' => 1]);
+        [$delivered, $remaining, $page] = $figures();
+        $this->assertEquals([3, 17], [$delivered, $remaining]);
+        $page->assertSee('<strong>17.00</strong>', false);
+    }
 }
