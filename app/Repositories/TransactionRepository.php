@@ -185,11 +185,9 @@ class TransactionRepository implements GlobalInterface
         return $query->select('transactions.*', 'heads.name')->orderBy('transactions.created_at', 'desc')->get();
     }
 
-    /** One-line journal vouchers saved before 2026-12-18; newer ones: JournalVoucherRepository. */
     public function generalVoucher()
     {
         return Transaction::where('transaction_type', 'generalVoucher')
-            ->whereNull('transactions.journal_voucher_id')
             ->leftJoin('vendors', function ($join) {
                 $join->on('transactions.payee_id', '=', 'vendors.vendor_id')
                     ->whereIn('transactions.transaction_to', ['vendor', 'contractor']);
@@ -221,8 +219,7 @@ class TransactionRepository implements GlobalInterface
             ->where('transactions.payee_id', $vendorId)
             ->where('transactions.debit', '>', 0)
             ->leftJoin('heads as ehead', 'ehead.head_id', '=', 'transactions.expense_head_id')
-            ->leftJoin('journal_vouchers', 'journal_vouchers.journal_voucher_id', '=', 'transactions.journal_voucher_id')
-            ->select('transactions.transaction_id', 'journal_vouchers.jv_no', 'transactions.transaction_date', 'transactions.debit as amount',
+            ->select('transactions.transaction_id', 'transactions.transaction_date', 'transactions.debit as amount',
                 'transactions.description', 'transactions.expense_head_id', 'ehead.name as expense_head_name')
             ->selectSub(fn ($q) => $q->from('transactions as pay')
                 ->whereColumn('pay.voucher_id', 'transactions.transaction_id')
@@ -270,8 +267,8 @@ class TransactionRepository implements GlobalInterface
         }
         $amount = (float) ($data['credit'] ?? 0);
         if ($amount - $voucher->outstanding > 0.005) {
-            return 'The payment ('.number_format($amount, 2).') is more than what is still unpaid on journal voucher '
-                .($voucher->jv_no ?? '#'.$voucherId).' ('.number_format(max(0, $voucher->outstanding), 2).').';
+            return 'The payment ('.number_format($amount, 2).') is more than what is still unpaid on journal voucher #'
+                .$voucherId.' ('.number_format(max(0, $voucher->outstanding), 2).').';
         }
 
         $data['voucher_id'] = $voucherId;
@@ -282,8 +279,7 @@ class TransactionRepository implements GlobalInterface
     }
 
     /**
-     * Expense page rows: expenses and bank charges (expense lines of a journal voucher included, on
-     * the voucher's date), plus vendor / contractor payments made against
+     * Expense page rows: expenses and bank charges, plus vendor / contractor payments made against
      * a journal voucher that has an expense head (reported under that head when paid).
      * The head joined is the expense's own head (payee_id) or the payment's expense_head_id.
      */
@@ -1031,11 +1027,6 @@ class TransactionRepository implements GlobalInterface
 
             return $impact->block('it was posted by '.$register[0].' "'.$name.'" (edit or delete that entry under Finance > '.$register[1].' instead)');
         }
-        if ($transaction->journal_voucher_id) {
-            $jvNo = DB::table('journal_vouchers')->where('journal_voucher_id', $transaction->journal_voucher_id)->value('jv_no');
-
-            return $impact->block('it is a line of journal voucher '.$jvNo.' (edit or delete that voucher instead)');
-        }
         if ($type === 'generalVoucher') {
             $payments = Transaction::where('voucher_id', $id)->where('transaction_type', 'payment')->pluck('transaction_id');
             if ($payments->isNotEmpty()) {
@@ -1193,11 +1184,6 @@ class TransactionRepository implements GlobalInterface
             ->whereIn('delivery_id', $rows->where('transaction_type', 'deliveryExpense')->pluck('order_id')->filter())
             ->pluck('delivery_no', 'delivery_id');
         $expenseHeads = DB::table('heads')->whereIn('head_id', $rows->pluck('expense_head_id')->filter())->pluck('name', 'head_id');
-        // Journal voucher number of a voucher line, and of the voucher a payment settles
-        $voucherLines = $rows->pluck('voucher_id')->merge($rows->where('transaction_type', 'generalVoucher')->keys())->filter();
-        $voucherNos = $voucherLines->isEmpty() ? collect() : DB::table('transactions')
-            ->join('journal_vouchers', 'journal_vouchers.journal_voucher_id', '=', 'transactions.journal_voucher_id')
-            ->whereIn('transactions.transaction_id', $voucherLines)->pluck('journal_vouchers.jv_no', 'transactions.transaction_id');
         $registerNames = DB::table('assets')->whereIn('asset_id', $of(['asset', 'liability'])->pluck('payee_id'))->pluck('asset_name', 'asset_id');
 
         // "Cash" for bank_id 0, otherwise "Bank name - Account title - A/C number"
@@ -1211,7 +1197,7 @@ class TransactionRepository implements GlobalInterface
         };
         $amount = fn ($value) => $value !== null && (float) $value != 0 ? number_format((float) $value, 2) : null;
 
-        return $rows->map(function ($row) use ($all, $account, $amount, $vendors, $employees, $customers, $heads, $purchases, $orders, $deliveries, $expenseHeads, $registerNames, $voucherNos) {
+        return $rows->map(function ($row) use ($all, $account, $amount, $vendors, $employees, $customers, $heads, $purchases, $orders, $deliveries, $expenseHeads, $registerNames) {
             [$note, $cheque] = $this->splitCheque($row->description);
             $type = self::TYPE_LABELS[$row->transaction_type] ?? ucfirst((string) $row->transaction_type);
             // Employee loans carry their kind: a temporary advance against salary or a fixed (instalment) loan
@@ -1243,10 +1229,6 @@ class TransactionRepository implements GlobalInterface
 
             $details = ['Type' => $type, $partyLabel => $party];
             $parts = [];
-            $jvNo = $row->transaction_type === 'generalVoucher' ? $voucherNos->get($row->transaction_id) : null;
-            if ($jvNo) {
-                $details['Voucher No'] = $jvNo;
-            }
 
             if ($row->transaction_type === 'transfer') {
                 $pair = $all->get($row->transfer_pair_id);
@@ -1279,9 +1261,8 @@ class TransactionRepository implements GlobalInterface
                     $parts[] = 'Purchase '.$purchases->get($row->order_id);
                 } elseif (in_array($row->transaction_to, ['vendor', 'contractor'], true) && $row->transaction_type === 'payment' && ! empty($row->voucher_id)) {
                     // Payment of a journal voucher (the voucher put the amount on the payable balance)
-                    $voucher = 'Journal Voucher '.($voucherNos->get($row->voucher_id) ?? '#'.$row->voucher_id);
-                    $details['Payment For'] = $voucher;
-                    $parts[] = 'Against '.$voucher;
+                    $details['Payment For'] = 'Journal Voucher #'.$row->voucher_id;
+                    $parts[] = 'Against Journal Voucher #'.$row->voucher_id;
                 } elseif ($row->transaction_to === 'vendor' && $row->transaction_type === 'payment') {
                     // Vendor payment not linked to a purchase
                     $details['Payment For'] = 'General Payment';
@@ -1313,9 +1294,6 @@ class TransactionRepository implements GlobalInterface
                 }
             }
 
-            if ($jvNo) {
-                $parts[] = $jvNo;
-            }
             $details['Cheque No'] = $cheque;
             $details['Description'] = $note;
             if ($cheque) {

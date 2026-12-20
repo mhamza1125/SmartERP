@@ -92,12 +92,6 @@ class DocumentNumbers
         return $this->next('stocks', 'stock_no', 'R', '', 1, $preview, fn ($q) => $q->where('issue_id', $issueId)->where('stock_type', 1));
     }
 
-    /** JV-{YYMM}-{NNN}: journal voucher. */
-    public function nextJournalVoucherNo(bool $preview = false): string
-    {
-        return $this->next('journal_vouchers', 'jv_no', 'JV-'.self::now()->format('ym').'-', '', 3, $preview);
-    }
-
     public function nextPurchaseNo(bool $preview = false): string
     {
         return $this->next('purchases', 'purchase_no', 'P'.self::now()->format('ym'), '', 3, $preview);

@@ -34,10 +34,6 @@ class Transaction extends Model
         'expense_head_id',
         // Journal voucher a vendor / contractor payment settles (Pay Vendor)
         'voucher_id',
-        // Line of a journal voucher: its header and the line's own side in PKR
-        'journal_voucher_id',
-        'jv_debit',
-        'jv_credit',
         'bank_id',
         'transfer_pair_id',
         'transaction_image',

@@ -19,51 +19,49 @@
                     <th>Sr.</th>
                     <th>Voucher No</th>
                     <th>Date</th>
-                    <th>Debit</th>
-                    <th>Credit</th>
-                    <th>Description</th>
+                    <th>Payee Type</th>
+                    <th>Payee Name</th>
+                    <th>Expense Head</th>
                     <th>Amount</th>
                     <th>Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  @php $index = 1 @endphp
-                  @foreach($vouchers as $voucher)
-                    @php $voucherLines = $lines->get($voucher->journal_voucher_id, collect()); @endphp
-                    <tr>
-                      <td>{{ $index++ }}</td>
-                      <td>{{ $voucher->jv_no }}</td>
-                      <td>{{ formatDate($voucher->voucher_date) }}</td>
-                      <td>{{ $voucherLines->filter(fn ($line) => $line->jv_debit)->pluck('account')->implode(', ') }}</td>
-                      <td>{{ $voucherLines->filter(fn ($line) => $line->jv_credit)->pluck('account')->implode(', ') }}</td>
-                      <td>{{ $voucher->description }}</td>
-                      <td>{{ number_format($voucher->total, 2) }}</td>
-                      <td>
-                        @can('show', App\Models\Transaction::class)<a href="{{ route('journalVoucher.show', $voucher->journal_voucher_id) }}" class="btn btn-info btn-sm">View</a>@endcan
-                        @can('edit', App\Models\Transaction::class)<a href="{{ route('journalVoucher.edit', $voucher->journal_voucher_id) }}" class="btn btn-primary btn-sm">Edit</a>@endcan
-                        @can('show', App\Models\Transaction::class)<a href="{{ route('journalVoucher.print', $voucher->journal_voucher_id) }}" class="btn btn-warning btn-sm" target="_blank">Print</a>@endcan
-                      </td>
-                    </tr>
-                  @endforeach
-                  {{-- One-line vouchers saved before 2026-12-18 --}}
                   @if($transaction->count())
+                  @php $index = 1 @endphp
                     @foreach($transaction as $item)
                       <tr>
                         <td>{{$index++}}</td>
                         <td>{{ voucherNo($item->transaction_id, $item->transaction_date) }}</td>
                         <td>{{\Carbon\Carbon::parse($item->transaction_date)->format('d-m-Y')}}</td>
-                        @php
-                          $info = $details[$item->transaction_id] ?? null;
-                          $isCustomer = $item->transaction_to === 'customer';
-                          // Charged to the party = its debit; a customer voucher keeps its amount in cc_amount
-                          $isCharge = $isCustomer ? ! is_null($item->credit) : (float) $item->credit > 0;
-                          $party = $info->party ?? 'N/A';
-                          $other = $item->expense_head_name ?? '-';
-                        @endphp
-                        <td>{{ $isCharge ? $party : $other }}</td>
-                        <td>{{ $isCharge ? $other : $party }}</td>
-                        <td>{{ $info->note ?? '' }}</td>
-                        <td>{{ number_format((float) ($isCustomer ? $item->cc_amount : ($item->debit ?: $item->credit)), 2) }}</td>
+                        <td>
+                          @if($item->transaction_to == 'vendor')
+                            Vendor
+                          @elseif($item->transaction_to == 'contractor')
+                            Contractor
+                          @elseif($item->transaction_to == 'employee')
+                            Employee
+                          @elseif($item->transaction_to == 'customer')
+                            Customer
+                          @else
+                            {{ transactionLabel($item->transaction_to) }}
+                          @endif
+                        </td>
+                        <td>
+                          @if($item->transaction_to == 'vendor' && $item->vendor_no)
+                            {{$item->vendor_no}} - {{$item->vendor_name ?? $item->fname}}
+                          @elseif($item->transaction_to == 'contractor' && $item->vendor_no)
+                            {{$item->vendor_no}} - {{$item->vendor_name ?? $item->fname}}
+                          @elseif($item->transaction_to == 'employee' && $item->employee_no)
+                            {{$item->employee_no}} - {{$item->employee_name ?? $item->name}}
+                          @elseif($item->transaction_to == 'customer' && $item->customer_no)
+                            {{ customerLabel($item->customer_no, $item->customer_name ?? $item->fname) }}
+                          @else
+                            N/A
+                          @endif
+                        </td>
+                        <td>{{ $item->expense_head_name ?? '-' }}</td>
+                        <td>{{ number_format((float) ($item->transaction_to == 'customer' ? $item->cc_amount : ($item->debit ?: $item->credit)), 2) }}</td>
                         <td>
                           @if(auth()->user()->can('show', App\Models\Transaction::class))<a href="{{ route('transaction.showGeneralVoucher', $item->transaction_id) }}" class="btn btn-info btn-sm">View</a>@endif
                           @if(auth()->user()->can('edit', App\Models\Transaction::class))<a href="{{ route('transaction.editGeneralVoucher', $item->transaction_id) }}" class="btn btn-primary btn-sm">Edit</a>@endif
@@ -78,9 +76,9 @@
                     <th>Sr.</th>
                     <th>Voucher No</th>
                     <th>Date</th>
-                    <th>Debit</th>
-                    <th>Credit</th>
-                    <th>Description</th>
+                    <th>Payee Type</th>
+                    <th>Payee Name</th>
+                    <th>Expense Head</th>
                     <th>Amount</th>
                     <th>Action</th>
                   </tr>

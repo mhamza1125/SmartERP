@@ -278,10 +278,7 @@ Linked to a purchase (`order_id` = purchase_id), a General Payment (`order_id` =
 - Dashboard (2026-11-24): cards link to Orders / PTCs / Expense / Product Stock. Order: Orders in Progress (ALL confirmed orders, `OrderRepository::inProgress()`, due date asc) -> Open Purchase Orders (`PurchaseRepository::openPurchases()`: non-mprocess purchases with balance > 0, received = receive qty - returned qty per line capped at ordered; Pending / Partially Received; required date asc) -> Running PTCs (latest 10) -> price changes. Both first tables: DataTables `.js-dashboard-table`, no paging, ColReorder (bundled cr-1.4.1), stateSave keeps only column order. Purchases have no closed status, so an old never-completed PO stays listed
 - Expense reporting = Expense page (`expenseRows()`: expense + bankCharges + vendor/contractor payments with voucher_id AND expense_head_id, head joined by payee_id / expense_head_id) and the dashboard "Expense This Month" card.
 
-### Journal vouchers with lines, and finance corrections (2026-12-18)
-- **Journal voucher** = `journal_vouchers` header (`jv_no` `JV-{YYMM}-{NNN}`) + two or more `transactions` rows (`journal_voucher_id`, type `generalVoucher`), total debit = total credit. Accounts: expense heads (head type 7), vendors, contractors, employees, customers; never cash / bank. All logic in `JournalVoucherRepository`; `jv_debit` / `jv_credit` keep the side as entered (PKR), `columns()` turns it into the ledgers' cash-side `debit` / `credit`. Customer lines also need `cc_amount` in the customer's currency
-- Old one-line vouchers (`journal_voucher_id` NULL) stay as they were, on their old pages; none can be created any more. `TransactionController::ownDocument()` sends a JV line to its voucher page
-- Vendor payments point at the vendor LINE (`voucher_id`). A line with payments keeps its account and a credit of at least the paid amount; a voucher with payments cannot be deleted. The expense counts on the voucher date (the expense line), the payment does not count it again
+### Finance corrections (2026-12-18)
 - **Sides**: bank opening balance = `debit`; delivery expense = `credit` (older rows may be the wrong way round: `finance:fix-entry-sides` lists them with before / after balances and changes them only with `--apply`; owner approval needed first)
 - `expenseTotal($from, $to)` = the Expense page total including delivery expenses and bank charges; the dashboard uses it
 - Customer balance = `customerReceivable()`; delivery returns reduce it at the order price, freight is not refunded
@@ -450,7 +447,7 @@ When receiving purchase items, the **approved qty** (not ordered/delivered qty) 
 ## Product Purchase Ledger (2026-11-19)
 - `product.ledger` (`/productLedger`, Reports menu, `ProductController::ledger`, view `productLedger`): like the Material Ledger, for products. Rows from `ProductRepository::purchaseLedger()`: purchase receipts (approved qty), purchase returns, general-stock product / component lines (ptc_virtual 0; stock_type 1 in / 2 out, labelled Opening / Delivery / Delivery Return / PTC Release / PTC Issuance / Issuance / Receive Issuance). With one size selected: opening (before Date From) + running balance, which ends at the `pStock()` figure
 
-## Journal Voucher Expense Head (2026-11-15; old one-line vouchers only, since 2026-12-18 an expense is its own line)
+## Journal Voucher Expense Head (2026-11-15)
 - `transactions.expense_head_id` (nullable FK to heads, SET NULL), only on journal vouchers, must be a head of type 7 (Expenses). A label only: never changes debit / credit / cc_amount / ledger_flag. Shown on the JV listing, detail page and voucher narration (`describe()` details 'Expense Head')
 
 ## Invoice Excel export (2026-11-15)
