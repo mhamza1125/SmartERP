@@ -5,6 +5,9 @@ namespace App\Repositories;
 use App\Models\Transaction;
 use App\Repositories\Concerns\ChecksReferences;
 use App\Support\DeletionImpact;
+use App\Support\DocumentNumbers;
+use Carbon\Carbon;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -863,17 +866,83 @@ class TransactionRepository implements GlobalInterface
     public function store(array $data)
     {
         $data['created_by'] = auth()->id();
-        $store = Transaction::create($data);
 
-        return $store->transaction_id;
+        return $this->saveNumbered(new Transaction($data));
     }
 
     public function update($id, array $data)
     {
-        $update = Transaction::findOrFail($id);
-        $update->update($data);
+        return $this->saveNumbered(Transaction::findOrFail($id)->fill($data));
+    }
 
-        return $update->transaction_id;
+    /** Saves an entry; a wage payment without a slip number gets the next one (never taken from the form). */
+    private function saveNumbered(Transaction $transaction): int
+    {
+        if ($transaction->transaction_type !== 'wages' || $transaction->wage_slip_no) {
+            $transaction->save();
+
+            return $transaction->transaction_id;
+        }
+
+        return DocumentNumbers::saving(function () use ($transaction) {
+            $transaction->wage_slip_no = app(DocumentNumbers::class)->nextWageSlipNo();
+            $transaction->save();
+
+            return $transaction->transaction_id;
+        });
+    }
+
+    /**
+     * Wages paid to employees and contractors (Paid Wages page), newest first, one page at a time.
+     * $filters: dfrom, dto, person ("employee" | "contractor" | "employee-12"), slip_no.
+     */
+    public function paidWages(array $filters, int $perPage = 25): LengthAwarePaginator
+    {
+        return $this->paidWagesQuery($filters)
+            ->select('transaction_id', 'transaction_to', 'transaction_type', 'wage_slip_no', 'transaction_date', 'payee_id')
+            ->selectRaw(self::PAID_AMOUNT.' as amount')
+            ->orderByDesc('transaction_date')->orderByDesc('transaction_id')
+            ->paginate($perPage);
+    }
+
+    /** Total of every payment the filters match, not only the page shown. */
+    public function paidWagesTotal(array $filters): float
+    {
+        return (float) $this->paidWagesQuery($filters)->selectRaw('SUM('.self::PAID_AMOUNT.') as total')->value('total');
+    }
+
+    /** Payments hold their amount in credit (money out); the oldest ones may hold it in debit. */
+    private const PAID_AMOUNT = 'COALESCE(NULLIF(credit, 0), debit, 0)';
+
+    private function paidWagesQuery(array $filters)
+    {
+        [$to, $personId] = array_pad(explode('-', $filters['person'] ?? '', 2), 2, null);
+
+        return Transaction::where('transaction_type', 'wages')
+            ->when($filters['dfrom'] ?? null, fn ($q, $date) => $q->where('transaction_date', '>=', $date))
+            ->when($filters['dto'] ?? null, fn ($q, $date) => $q->where('transaction_date', '<=', $date))
+            ->when($to, fn ($q) => $q->where('transaction_to', $to))
+            ->when($personId, fn ($q) => $q->where('payee_id', (int) $personId))
+            ->when($filters['slip_no'] ?? null, fn ($q, $no) => $q->where('wage_slip_no', 'like', '%'.addcslashes(trim($no), '%_\\').'%'));
+    }
+
+    /** Wage payments saved before slip numbers existed, oldest first. */
+    public function unnumberedWages(): Collection
+    {
+        return DB::table('transactions')->where('transaction_type', 'wages')->whereNull('wage_slip_no')
+            ->orderBy('transaction_date')->orderBy('transaction_id')->get(['transaction_id', 'transaction_date']);
+    }
+
+    /** Numbers them in the series of the month they were paid. @return Collection transaction_id => number */
+    public function numberOldWageSlips(): Collection
+    {
+        return DocumentNumbers::saving(fn () => $this->unnumberedWages()->mapWithKeys(function ($row) {
+            $no = app(DocumentNumbers::class)->nextWageSlipNo(false, Carbon::parse($row->transaction_date)->format('ym'));
+            // updated_at stays: the payment itself was not edited
+            DB::table('transactions')->where('transaction_id', $row->transaction_id)->whereNull('wage_slip_no')->update(['wage_slip_no' => $no]);
+
+            return [$row->transaction_id => $no];
+        }));
     }
 
     /**
@@ -1227,7 +1296,8 @@ class TransactionRepository implements GlobalInterface
                 || (in_array($row->transaction_to, ['asset', 'liability'], true) && (float) $row->debit > 0);
             $noAccount = in_array($row->transaction_type, ['openingBalance', 'generalVoucher'], true);
 
-            $details = ['Type' => $type, $partyLabel => $party];
+            $slipNo = wageSlipNo($row);
+            $details = ['Wage Slip No' => $slipNo, 'Type' => $type, $partyLabel => $party];
             $parts = [];
 
             if ($row->transaction_type === 'transfer') {
@@ -1256,6 +1326,9 @@ class TransactionRepository implements GlobalInterface
             } else {
                 $named = $noAccount || in_array($row->transaction_to, ['asset', 'liability'], true); // "Asset - Delivery Van"
                 $parts[] = $type.($party ? ($named ? ' - ' : ($incoming ? ' from ' : ' to ')).$party : '');
+                if ($slipNo) {
+                    $parts[] = 'Wage Slip '.$slipNo;
+                }
                 if (in_array($row->transaction_to, ['vendor', 'contractor'], true) && $purchases->get($row->order_id)) {
                     $details['Purchase No'] = $purchases->get($row->order_id);
                     $parts[] = 'Purchase '.$purchases->get($row->order_id);

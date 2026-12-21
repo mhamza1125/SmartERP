@@ -23,7 +23,7 @@ class PageSmokeTest extends TestCase
             route('product'), route('order'), route('delivery'), route('delivery-return'), route('purchase'), route('receive'),
             route('return'), route('ptc'), route('issue'), route('receiveIssue'), route('missue'), route('mprocess'),
             route('transaction'), route('expense'), route('generalVoucher'), route('ePayment'), route('vPayment'), route('cPayment'),
-            route('oPayment'), route('cashBalance'), route('bank'), route('asset'), route('payroll.index'), route('wages'),
+            route('oPayment'), route('cashBalance'), route('bank'), route('asset'), route('payroll.index'), route('wages'), route('paidWages'),
             route('attendance'), route('attendance.summary'), route('user'), route('role'),
             route('head'), route('category'), route('packingList'), route('igroup'), route('productCost'), route('productMaterial'),
         ];

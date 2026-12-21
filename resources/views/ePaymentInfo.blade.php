@@ -23,6 +23,7 @@
               <div class="col-md-7">
                 <table class="table table-sm">
                   <tbody>
+                    @if(wageSlipNo($transaction))<tr><td><b>Wage Slip No:</b> {{ wageSlipNo($transaction) }}</td></tr>@endif
                     <tr><td><b>Voucher No:</b> {{ voucherNo($transaction['transaction_id'], $transaction['transaction_date']) }}</td></tr>
                     @if($transaction['bank_id'])
                       <tr><td><b>Paid By:</b> {{$transaction['bname']}}</td></tr>

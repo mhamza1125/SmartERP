@@ -18,6 +18,7 @@ use App\Repositories\OrderRepository;
 use App\Repositories\PurchaseRepository;
 use App\Repositories\TransactionRepository;
 use App\Repositories\VendorRepository;
+use App\Support\DocumentNumbers;
 use App\Support\FinancialDate;
 use Illuminate\Http\Request;
 
@@ -708,7 +709,7 @@ class TransactionController extends Controller
         // Balance check and the entries in one transaction, the account locked first (F-18)
         $checkOutflow = $isOutflowTransaction && ! $isInflowTransaction;
         try {
-            $getId = DB::transaction(function () use ($validatedData, $request, $checkOutflow) {
+            $getId = DocumentNumbers::saving(function () use ($validatedData, $request, $checkOutflow) {
                 $bankId = (int) $validatedData['bank_id'];
                 $this->transactionRepository->lockMoneyAccounts([$bankId]);
                 // Outflow amount is stored in 'credit'; inflows are not checked
@@ -1202,7 +1203,7 @@ class TransactionController extends Controller
             || $data['transaction_type'] == 'receiveAdvance'
             || ($data['transaction_to'] == 'brs' && $request->input('brs_type') == 1);
         try {
-            DB::transaction(function () use ($id, $data, $request, $isOutflow, $isInflow) {
+            DocumentNumbers::saving(function () use ($id, $data, $request, $isOutflow, $isInflow) {
                 $existing = Transaction::findOrFail($id);
                 $bankId = (int) ($data['bank_id'] ?? $existing->bank_id);
                 $this->transactionRepository->lockMoneyAccounts([$bankId, (int) $existing->bank_id]);

@@ -24,7 +24,8 @@
     unset($details['Description']);
 
     $isExpense = ($transaction['transaction_to'] ?? '') === 'expense';
-    $docTitle = $isTransfer ? 'Transfer Voucher' : ($isAdjustment ? 'Adjustment Voucher' : ($isJournal ? 'Journal Voucher' : ($isReceipt ? 'Receipt Voucher' : ($isExpense ? 'Expense Voucher' : 'Payment Voucher'))));
+    $slipNo = wageSlipNo($transaction); // wages paid: the slip has its own number
+    $docTitle = $slipNo ? 'Wage Payment Slip' : ($isTransfer ? 'Transfer Voucher' : ($isAdjustment ? 'Adjustment Voucher' : ($isJournal ? 'Journal Voucher' : ($isReceipt ? 'Receipt Voucher' : ($isExpense ? 'Expense Voucher' : 'Payment Voucher')))));
 
     // Double entry lines: [account, debit, credit]
     if ($isTransfer) {
@@ -52,9 +53,9 @@
     $totalCredit = collect($lines)->sum(fn ($line) => (float) $line[2]);
 @endphp
 
-@section('title', str_replace(' ', '_', $docTitle) . '_' . ($voucherNumber ?? 'N/A') . '_' . formatDate($transaction['transaction_date'] ?? now()))
+@section('title', str_replace(' ', '_', $docTitle) . '_' . ($slipNo ?? $voucherNumber ?? 'N/A') . '_' . formatDate($transaction['transaction_date'] ?? now()))
 @section('doc_title', $docTitle)
-@section('doc_no', $voucherNumber ?? '')
+@section('doc_no', $slipNo ?? $voucherNumber ?? '')
 
 @push('styles')
 <style>

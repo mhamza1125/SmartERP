@@ -20,6 +20,8 @@ Things only you can do (production server, passwords, data). In order of urgency
   only; give other roles under Settings > Roles & Permissions). Without it logging still works, but line changes
   are not tied to their document. The log grows with every save; `php artisan activitylog:clean` removes entries
   older than 365 days (`config/activitylog.php`) if it ever needs trimming.
+- [ ] Wage slip numbers (2026-12-21): `2026_12_21_000001` must run **before** wages are paid with the new code. Then
+  run once `php artisan wages:number-slips` (`--dry-run` only counts) to number the older wage payments.
 - [ ] Clear caches after deploying: `php artisan optimize:clear`.
 
 ## 2. Production `.env` (D11)

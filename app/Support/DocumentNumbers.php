@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
  *   purchase  P{YYMM}{NNN}
  *   receiving R{n}-{purchase_no}             purchase receipts;  return  Return{n}-{receive_no}
  *   del. ret. DR-{YYMM}-{NNN}
+ *   wage slip WS-{YYMM}-{NNN}                wages paid to an employee / contractor
  *   parties   CU{NNNN} customer, E{NNNN} employee, V{NNNN} vendor, C{NNNN} contractor
  *   items     M{NNNN} material, M{NNNN} machine (separate tables, separate series)
  *   PTC docs  {ptcNo}-{NNN} issuance, [{ptcNo}-]R{n}-I{issuance} receipt, {ptcNo}-REL{n} release
@@ -112,6 +113,12 @@ class DocumentNumbers
     public function nextDeliveryReturnNo(bool $preview = false): string
     {
         return $this->next('delivery_returns', 'return_no', 'DR-'.self::now()->format('ym').'-', '', 3, $preview);
+    }
+
+    /** WS-{YYMM}-{NNN}: a wage payment. $yymm = another month's series (numbering older payments). */
+    public function nextWageSlipNo(bool $preview = false, ?string $yymm = null): string
+    {
+        return $this->next('transactions', 'wage_slip_no', 'WS-'.($yymm ?? self::now()->format('ym')).'-', '', 3, $preview);
     }
 
     public function nextCustomerNo(bool $preview = false): string

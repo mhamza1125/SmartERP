@@ -265,6 +265,7 @@
                 @endcan
                 @can('access', App\Models\Transaction::class)
                   <li><a class="nav-link" href="{{ route('wages') }}">Work Wages</a></li>
+                  <li><a class="nav-link" href="{{ route('paidWages') }}">Paid Wages</a></li>
                 @endcan
                 @can('access', App\Models\Attendance::class)
                   <li><a class="nav-link" href="{{ route('attendance') }}">Attendance</a></li>

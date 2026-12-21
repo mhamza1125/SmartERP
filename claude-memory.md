@@ -408,6 +408,12 @@ When receiving purchase items, the **approved qty** (not ordered/delivered qty) 
 - A received line earns wages only when a work log was picked and a rate was found: `StockItem::whereEarnsWages()` (work_logs not '0'/'' and work_wages not '0'/''/NULL). Used by /wages, Wages Info, employee ledger, contractor ledger + balance; receiving with work log None never shows wages
 - `work_logs` = pipe-separated head ids: Product Stage heads (type 12) on PTC receivings, Product Costing heads (type 14) on older ones. Show names with `HeadRepository::getByIds` (any type), never a type-14-only list (that left Work Done blank)
 
+## Wage slip numbers + Paid Wages (2026-12-21)
+- Every wage payment (`transactions.transaction_type` = wages, employee or contractor) has its own number `wage_slip_no` = `WS-{YYMM}-{NNN}` (`DocumentNumbers::nextWageSlipNo()`, unique), set by `TransactionRepository::store()` / `update()` only (not fillable, never from the form). An edit keeps it; a payment changed to Wages gets one; changed away from Wages it is kept in the column but not shown
+- Show it with `wageSlipNo($row)` (null unless wages). `describe()` puts it in `details` ("Wage Slip No") and the narration, so lists, ledgers and prints carry it; the wages voucher print is titled "Wage Payment Slip". The voucher number (SLE- / TXN-) stays. Not to be confused with the "Wages Slip" of a work receipt (wages earned, `print/wages`)
+- HR / Payroll > Paid Wages (`/paid-wages`, `paidWages`, `PaidWagesController`, `transactions_access`): own page, 25 a page from the database, filters date / person / slip no, total over all matches. Kept off /wages on purpose (owner: performance)
+- Migration `2026_12_21_000001`, then once `php artisan wages:number-slips` (`--dry-run`) numbers the older payments, in the month they were paid
+
 ## Vendor balance (2026-11-21)
 - /vendor Balance = the ledger's (vendor.detail): received purchases (approved qty x price, D1 2026-11-25) - purchase returns + SUM(debit - credit) of all vendor / contractor transactions of the vendor (`VendorRepository::vendorWithBalance`). It used to add credits and drop wages / contractor rows
 - /contractor Balance (2026-12-14) = the contractor ledger's: same formula + wages of received work (`VendorRepository::contractorWithBalance`; `contractorWageLines()` + `wageAmount()` are shared with the ledger, never copy them)

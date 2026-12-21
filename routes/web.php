@@ -21,6 +21,7 @@ use App\Http\Controllers\MachineController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\MProcessController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PaidWagesController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PartyPriceController;
 use App\Http\Controllers\ProductController;
@@ -431,6 +432,8 @@ Route::get('/editReceiveIssue/{id}', [StockController::class, 'rEdit'])->name('r
 Route::get('/wages', [StockController::class, 'wages'])->name('wages');
 Route::get('/wages/{id}', [StockController::class, 'wShow'])->name('wages.show');
 Route::post('/wages/{id}', [StockController::class, 'wShow'])->name('wages.filter');
+// Wages paid (HR / Payroll > Paid Wages)
+Route::get('/paid-wages', [PaidWagesController::class, 'index'])->name('paidWages');
 
 // Product Costing
 Route::get('/productCost', [ProductCostController::class, 'index'])->name('productCost');

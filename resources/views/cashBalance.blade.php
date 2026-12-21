@@ -85,7 +85,7 @@
                           <td>{{$index++}}</td>
                           <td>{{\Carbon\Carbon::parse($item->transaction_date)->format('d-m-Y')}}</td>
                           <td>{{transactionLabel($item->transaction_to)}}</td>
-                          <td>{{transactionLabel($item->transaction_type)}}</td>
+                          <td>{{transactionLabel($item->transaction_type)}}@if(wageSlipNo($item)) <br><small class="text-muted">{{ wageSlipNo($item) }}</small>@endif</td>
                           <td>{{isset($displayDebit) ? number_format($displayDebit, 2) : ''}}</td>
                           <td>{{isset($displayCredit) ? number_format($displayCredit, 2) : ''}}</td>
                           <td>{{number_format($balance, 2)}}</td>

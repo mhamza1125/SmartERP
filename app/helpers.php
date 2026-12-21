@@ -109,6 +109,17 @@ if (! function_exists('voucherNo')) {
     }
 }
 
+if (! function_exists('wageSlipNo')) {
+    /**
+     * Wage slip number (WS-2612-001) of a transaction row, model or array; null when the row is not
+     * a wage payment. A payment changed from Wages to another type keeps its number but shows none.
+     */
+    function wageSlipNo($transaction): ?string
+    {
+        return data_get($transaction, 'transaction_type') === 'wages' ? (data_get($transaction, 'wage_slip_no') ?: null) : null;
+    }
+}
+
 if (! function_exists('printLogoUrl')) {
     /**
      * URL of the logo for printed documents, built from the request's own base URL
