@@ -93,12 +93,10 @@
                         // For employee ledger (liability account):
                         // DB debit (displayed as Credit) = work done, increases liability = ADD to balance
                         // DB credit (displayed as Debit) = payments made, decreases liability = SUBTRACT from balance
-                        // Include ALL transaction types - no filtering
+                        // Every row counts, as on the print: a salary paid comes with the salary owed for it
                         $debit = $item->debit ?? 0;
                         $credit = $item->credit ?? 0;
-                        if($item->transaction_type != 'salary'){
-                          $balance += $debit - $credit;
-                        }
+                        $balance += $debit - $credit;
                         
                         // For employee ledger, reverse the display (DB debit shown in credit column, DB credit shown in debit column)
                         $displayDebit = $credit;
@@ -112,6 +110,8 @@
                             {{ voucherNo($item->transaction_id, $item->transaction_date, 'TXN') }}
                           @elseif(isset($item->stock_no))
                             {{ $item->stock_no }}
+                          @elseif(isset($item->reference))
+                            {{ $item->reference }}
                           @else
                             -
                           @endif
@@ -150,7 +150,9 @@
                         <td>{{ $displayCredit > 0 ? number_format($displayCredit, 2) : '' }}</td>
                         <td>{{number_format($balance, 2)}}</td>
                         <td>
-                          @if($item->transaction_type == 'openingBalance')
+                          @if($item->transaction_type == 'salaryDue')
+                            {{-- Salary owed: its payment is the next row --}}
+                          @elseif($item->transaction_type == 'openingBalance')
                             <a href="#" class="btn btn-info btn-sm">View</a>
                           @elseif($item->transaction_type == 'wages' && !empty($item->transaction_id))
                             {{-- Wages paid: a transaction. Wages earned (below) have the same type but come from a work receipt --}}

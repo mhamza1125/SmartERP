@@ -85,7 +85,7 @@
                     // For employee ledger (liability account):
                     // DB debit (displayed as Credit) = work done, increases liability = ADD to balance
                     // DB credit (displayed as Debit) = payments made, decreases liability = SUBTRACT from balance
-                    // Include ALL transaction types - no filtering
+                    // Every row counts, as on the screen: a salary paid comes with the salary owed for it
                     $runningBalance += $debit - $credit;
 
                     // For employee ledger, reverse the display (DB debit shown in credit column, DB credit shown in debit column)
@@ -99,6 +99,8 @@
                             {{ voucherNo($transaction->transaction_id, $transaction->transaction_date, 'TXN') }}
                         @elseif(isset($transaction->stock_no))
                             {{ $transaction->stock_no }}
+                        @elseif(isset($transaction->reference))
+                            {{ $transaction->reference }}
                         @else
                             -
                         @endif

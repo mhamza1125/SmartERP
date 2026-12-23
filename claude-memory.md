@@ -408,6 +408,11 @@ When receiving purchase items, the **approved qty** (not ordered/delivered qty) 
 - A received line earns wages only when a work log was picked and a rate was found: `StockItem::whereEarnsWages()` (work_logs not '0'/'' and work_wages not '0'/''/NULL). Used by /wages, Wages Info, employee ledger, contractor ledger + balance; receiving with work log None never shows wages
 - `work_logs` = pipe-separated head ids: Product Stage heads (type 12) on PTC receivings, Product Costing heads (type 14) on older ones. Show names with `HeadRepository::getByIds` (any type), never a type-14-only list (that left Work Done blank)
 
+## Employee ledger (2026-12-23)
+- Screen (employee.detail) and print (employee.ledger.print) share `EmployeeController::ledger()`: same rows, same balance (the screen used to skip salary in its balance, the print counted it)
+- Owner: salary is paid in full for what is owed (advances / loans are separate entries), so a salary paid must leave the balance as it was. Each `salary` transaction is shown as a pair: "Salary owed" (Credit column, built on the fly, type `salaryDue`, no transaction) + the payment (Debit column). No rows are stored for the owed side; amount = credit, or debit on older entries
+- Period filter: the opening balance leaves salary out (the pair nets to 0) and now includes wages earned before the period (were missing)
+
 ## Wage slip numbers + Paid Wages (2026-12-21)
 - Every wage payment (`transactions.transaction_type` = wages, employee or contractor) has its own number `wage_slip_no` = `WS-{YYMM}-{NNN}` (`DocumentNumbers::nextWageSlipNo()`, unique), set by `TransactionRepository::store()` / `update()` only (not fillable, never from the form). An edit keeps it; a payment changed to Wages gets one; changed away from Wages it is kept in the column but not shown
 - Show it with `wageSlipNo($row)` (null unless wages). `describe()` puts it in `details` ("Wage Slip No") and the narration, so lists, ledgers and prints carry it; the wages voucher print is titled "Wage Payment Slip". The voucher number (SLE- / TXN-) stays. Not to be confused with the "Wages Slip" of a work receipt (wages earned, `print/wages`)

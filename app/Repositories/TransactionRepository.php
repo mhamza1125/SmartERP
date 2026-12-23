@@ -838,6 +838,8 @@ class TransactionRepository implements GlobalInterface
         $before = Transaction::where('transactions.payee_id', $id)
             ->where('transactions.transaction_to', 'employee')
             ->where('transactions.transaction_date', '<', $dfrom)
+            // A salary paid settles the salary owed for it (shown as a pair in the ledger): no effect
+            ->where('transactions.transaction_type', '!=', 'salary')
             ->select(\DB::raw('SUM(transactions.debit) as debit'),
                 \DB::raw('SUM(transactions.credit) as credit'))
             ->first();

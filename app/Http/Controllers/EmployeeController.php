@@ -161,32 +161,8 @@ class EmployeeController extends Controller
         $employee = $this->employeeRepository->get($id);
         $dfrom = $request->input('dfrom');
         $dto = $request->input('dto');
-        $oBalance = 0; // Opening Balance
-        $cBalance = 0; // Closing Balance
-
-        // Get transaction data
-        if (! empty($dfrom) && ! empty($dto)) {
-            $all = $this->transactionRepository->eDetailFilter($id, $dfrom, $dto);
-            $detail = $all['transactions'];
-            $oBalance = $all['opening_balance'];
-            $cBalance = $all['closing_balance'];
-        } else {
-            $detail = $this->transactionRepository->eDetail($id);
-        }
-
-        // Get wages data for this employee
-        $wages = $this->getEmployeeWages($id, $dfrom, $dto);
-
-        // Merge wages with transactions and sort by date
-        $detail = $this->mergeWagesWithTransactions($detail, $wages);
-
-        // For employee ledger (liability account):
-        // DB debit (displayed as Credit) = work done, increases liability = ADD to balance
-        // DB credit (displayed as Debit) = payments made, decreases liability = SUBTRACT from balance
-        // Include ALL transaction types - no filtering
-        $totalDebit = $detail->sum('debit') ?? 0;
-        $totalCredit = $detail->sum('credit') ?? 0;
-        $balance = $oBalance + $totalDebit - $totalCredit;
+        ['detail' => $detail, 'oBalance' => $oBalance, 'balance' => $balance] = $this->ledger($id, $dfrom, $dto);
+        $cBalance = 0;
 
         return view('print.employee-ledger', [
             // A readable description per row (the printed ledger cannot be clicked)
@@ -208,32 +184,8 @@ class EmployeeController extends Controller
         $employee = $this->employeeRepository->get($id);
         $dfrom = $request->input('dfrom');
         $dto = $request->input('dto');
-        $oBalance = 0; // Opening Balance
-        $cBalance = 0; // Closing Balance
-
-        // Get transaction data
-        if (! empty($dfrom) && ! empty($dto)) {
-            $all = $this->transactionRepository->eDetailFilter($id, $dfrom, $dto);
-            $detail = $all['transactions'];
-            $oBalance = $all['opening_balance'];
-            $cBalance = $all['closing_balance'];
-        } else {
-            $detail = $this->transactionRepository->eDetail($id);
-        }
-
-        // Get wages data for this employee
-        $wages = $this->getEmployeeWages($id, $dfrom, $dto);
-
-        // Merge wages with transactions and sort by date
-        $detail = $this->mergeWagesWithTransactions($detail, $wages);
-
-        // For employee ledger (liability account):
-        // DB debit (displayed as Credit) = work done, increases liability = ADD to balance
-        // DB credit (displayed as Debit) = payments made, decreases liability = SUBTRACT from balance
-        // Include ALL transaction types - no filtering
-        $totalDebit = $detail->where('transaction_type', '!=', 'salary')->sum('debit');
-        $totalCredit = $detail->where('transaction_type', '!=', 'salary')->sum('credit');
-        $balance = $oBalance + $totalDebit - $totalCredit;
+        ['detail' => $detail, 'oBalance' => $oBalance, 'balance' => $balance] = $this->ledger($id, $dfrom, $dto);
+        $cBalance = 0;
 
         return view('employeeDetail', [
             // Same readable description per row as the printed ledger
@@ -246,6 +198,62 @@ class EmployeeController extends Controller
             'dfrom' => $dfrom,
             'dto' => $dto,
         ]);
+    }
+
+    /**
+     * The employee ledger, the same for the screen and the print: transactions, wages earned
+     * (work receipts) and, for each salary paid, the salary owed for that month (2026-12-23,
+     * owner: salary is paid in full for what is owed, no advance in it, so it must leave the
+     * balance as it was). Balance > 0 = we owe the employee.
+     *
+     * @return array{detail: \Illuminate\Support\Collection, oBalance: float, balance: float}
+     */
+    private function ledger($id, $dfrom, $dto): array
+    {
+        $oBalance = 0.0;
+        if (! empty($dfrom) && ! empty($dto)) {
+            $all = $this->transactionRepository->eDetailFilter($id, $dfrom, $dto);
+            $detail = $all['transactions'];
+            // Wages earned before the period are owed too (they were left out of the opening balance)
+            $oBalance = (float) $all['opening_balance']
+                + (float) $this->getEmployeeWages($id, null, null, $dfrom)->sum('debit');
+        } else {
+            $detail = $this->transactionRepository->eDetail($id);
+        }
+
+        $rows = collect();
+        foreach ($detail as $row) {
+            if ($row->transaction_type !== 'salary') {
+                $rows->push($row);
+
+                continue;
+            }
+            // Older salary entries may hold the amount in debit; it is always money paid out
+            $amount = (float) $row->credit > 0 ? (float) $row->credit : (float) $row->debit;
+            $rows->push((object) [
+                'transaction_id' => null,
+                'transaction_type' => 'salaryDue',
+                'transaction_date' => $row->transaction_date,
+                'created_at' => $row->created_at,
+                'timestamp' => $row->timestamp ?? $row->created_at,
+                'debit' => $amount,
+                'credit' => null,
+                'description' => 'Salary owed · '.($row->description ?: 'Monthly Salary'),
+                'reference' => voucherNo($row->transaction_id, $row->transaction_date, 'TXN'),
+            ]);
+            $paid = clone $row;
+            $paid->credit = $amount;
+            $paid->debit = 0;
+            $rows->push($paid);
+        }
+
+        $detail = $this->mergeWagesWithTransactions($rows, $this->getEmployeeWages($id, $dfrom, $dto));
+
+        return [
+            'detail' => $detail,
+            'oBalance' => $oBalance,
+            'balance' => $oBalance + (float) $detail->sum('debit') - (float) $detail->sum('credit'),
+        ];
     }
 
     /** Print the wages of one work receipt: the same row and lines as the ledger's Info popup. */
@@ -267,7 +275,7 @@ class EmployeeController extends Controller
     /**
      * Get wages data for an employee
      */
-    private function getEmployeeWages($employeeId, $dfrom = null, $dto = null)
+    private function getEmployeeWages($employeeId, $dfrom = null, $dto = null, $before = null)
     {
         $query = \DB::table('stocks')
             ->join('stock_items', 'stocks.stock_id', '=', 'stock_items.stock_id')
@@ -293,6 +301,9 @@ class EmployeeController extends Controller
 
         if (!empty($dfrom) && !empty($dto)) {
             $query->whereBetween('stocks.stock_date', [$dfrom, $dto]);
+        }
+        if (!empty($before)) {
+            $query->where('stocks.stock_date', '<', $before);
         }
 
         $wagesData = $query->orderBy('stocks.stock_date')->get();
