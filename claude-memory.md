@@ -408,6 +408,9 @@ When receiving purchase items, the **approved qty** (not ordered/delivered qty) 
 - A received line earns wages only when a work log was picked and a rate was found: `StockItem::whereEarnsWages()` (work_logs not '0'/'' and work_wages not '0'/''/NULL). Used by /wages, Wages Info, employee ledger, contractor ledger + balance; receiving with work log None never shows wages
 - `work_logs` = pipe-separated head ids: Product Stage heads (type 12) on PTC receivings, Product Costing heads (type 14) on older ones. Show names with `HeadRepository::getByIds` (any type), never a type-14-only list (that left Work Done blank)
 
+## Cash / Bank Balance details (2026-12-24)
+- /cashBalance and /bankBalance/{id} show Voucher No + the Transactions page's details (party, summary, detailed type) via the partial `transactionDetailCell` (needs `$details` = `describe()`); prints carry one-line narration (data-export) and account / period / balance (data-export-meta). Use `{{ json_encode(...) }}` in attributes, not `@json` (it splits on commas)
+
 ## Employee ledger (2026-12-23)
 - Screen (employee.detail) and print (employee.ledger.print) share `EmployeeController::ledger()`: same rows, same balance (the screen used to skip salary in its balance, the print counted it)
 - Owner: salary is paid in full for what is owed (advances / loans are separate entries), so a salary paid must leave the balance as it was. Each `salary` transaction is shown as a pair: "Salary owed" (Credit column, built on the fly, type `salaryDue`, no transaction) + the payment (Debit column). No rows are stored for the owed side; amount = credit, or debit on older entries

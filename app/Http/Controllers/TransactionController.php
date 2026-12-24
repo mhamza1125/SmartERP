@@ -285,6 +285,8 @@ class TransactionController extends Controller
             'cBalance' => $cBalance,
             'cashBalance' => $balance,
             'transaction' => $transaction,
+            // Same details as the Transactions page: party, what it was for, slip / cheque no
+            'details' => $this->transactionRepository->describe($transaction->pluck('transaction_id')),
         ]);
     }
 
@@ -967,6 +969,8 @@ class TransactionController extends Controller
             'bank' => $bank,
             'balance' => $balance,
             'transaction' => $transaction,
+            // Same details as the Transactions page: party, what it was for, slip / cheque no
+            'details' => $this->transactionRepository->describe($transaction->pluck('transaction_id')),
         ]);
     }
 

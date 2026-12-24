@@ -35,20 +35,23 @@
             <div class="row">
               <div class="col-md-12">
                 <div class="table-responsive">
-                  <table class="table table-striped table-hover" id="tableExport" style="width:100%;">
+                  <table class="table table-striped table-hover" id="tableExport" style="width:100%;"
+                    data-export-title="Cash Balance"
+                    data-export-meta="{{ json_encode([["Date From", $dfrom ? date("d-m-Y", strtotime($dfrom)) : null], ["Date To", $dto ? date("d-m-Y", strtotime($dto)) : null], ["Available Cash", "Rs. ".number_format($cashBalance, 2)]]) }}">
                     <thead>
                       @if(!empty($dfrom) && !empty($dto))
                       <tr>
-                        <th colspan="2"></th>
+                        <th colspan="3"></th>
                         <th colspan="3"><b>Date From:</b> {{date("d-m-Y", strtotime($dfrom))}}</th>
                         <th colspan="3"><b>Date To:</b> {{date("d-m-Y", strtotime($dto))}}</th>
                       </tr>
                       @endif
                       <tr>
-                        <th colspan="8"><h6 class="text-center">Available Cash: Rs. {{number_format($cashBalance, 2)}}</h6></th>
+                        <th colspan="9"><h6 class="text-center">Available Cash: Rs. {{number_format($cashBalance, 2)}}</h6></th>
                       </tr>
                       <tr>
                         <th>Sr.</th>
+                        <th>Voucher No</th>
                         <th>Date</th>
                         <th>Transaction</th>
                         <th>Transaction Type</th>
@@ -63,6 +66,7 @@
                       @if($oBalance != 0)
                         <tr>
                           <td>{{$index++}}</td>
+                          <td>-</td>
                           <td>{{\Carbon\Carbon::parse($dfrom)->format('d-m-Y')}}</td>
                           <td>Opening Balance</td>
                           <td>Opening Balance</td>
@@ -83,9 +87,9 @@
                         @endphp
                         <tr>
                           <td>{{$index++}}</td>
+                          <td class="text-nowrap">{{ voucherNo($item->transaction_id, $item->transaction_date) }}</td>
                           <td>{{\Carbon\Carbon::parse($item->transaction_date)->format('d-m-Y')}}</td>
-                          <td>{{transactionLabel($item->transaction_to)}}</td>
-                          <td>{{transactionLabel($item->transaction_type)}}@if(wageSlipNo($item)) <br><small class="text-muted">{{ wageSlipNo($item) }}</small>@endif</td>
+                          @include('transactionDetailCell')
                           <td>{{isset($displayDebit) ? number_format($displayDebit, 2) : ''}}</td>
                           <td>{{isset($displayCredit) ? number_format($displayCredit, 2) : ''}}</td>
                           <td>{{number_format($balance, 2)}}</td>
@@ -98,6 +102,7 @@
                       @if(!empty($dfrom) && !empty($dto))
                         <tr>
                           <td>{{$index++}}</td>
+                          <td>-</td>
                           <td>{{\Carbon\Carbon::parse($dto)->format('d-m-Y')}}</td>
                           <td>Closing Balance</td>
                           <td>Closing Balance</td>
@@ -111,6 +116,7 @@
                     <tfoot>
                       <tr>
                         <th>Sr.</th>
+                        <th>Voucher No</th>
                         <th>Date</th>
                         <th>Transaction</th>
                         <th>Transaction Type</th>
